@@ -94,7 +94,7 @@ describeDualMode(
       expect(status.accountEmail).toBe("mock@example.com");
 
       const sync = await getApi().syncProvider("mock");
-      expect(sync.results).toBeNull();
+      expect(sync.results).toEqual([]);
     });
   },
 );

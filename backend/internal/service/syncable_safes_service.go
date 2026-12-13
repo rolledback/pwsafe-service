@@ -256,7 +256,7 @@ func (s *SyncableSafesService) Sync(ctx context.Context) ([]SyncResult, error) {
 
 	log.Printf("%s: Sync: starting, %d file(s) selected", logID, len(selectedFiles))
 
-	var results []SyncResult
+	results := []SyncResult{}
 
 	// Step 2: For each selected file, download from remote
 	for _, file := range selectedFiles {
