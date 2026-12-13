@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/rolledback/pwsafe-service/backend/internal/auth"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 )
 
 // Route describes an API endpoint and which middleware layers to apply.
@@ -27,7 +28,7 @@ func RegisterRoutes(mux *http.ServeMux, routes []Route, csrfToken string, authSe
 			inner := h
 			h = func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != method && r.Method != "OPTIONS" {
-					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+					problem.WriteStatus(w, http.StatusMethodNotAllowed, "The request method is not supported for this endpoint.")
 					return
 				}
 				inner(w, r)

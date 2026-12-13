@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ServerInstance } from "../../helpers/server";
 import { ApiClient } from "../../helpers/api-client";
+import { expectProblem } from "../../helpers/problem";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const STRICT_RATE_WAIT = 5500;
@@ -51,7 +52,12 @@ describe("Auth setup flow", () => {
         body: JSON.stringify({ mode: "disabled" }),
         headers: { "Content-Type": "application/json" },
       });
-      expect(resp.status).toBe(403);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "auth mode already configured",
+      });
     });
   });
 
@@ -91,7 +97,12 @@ describe("Auth setup flow", () => {
         body: JSON.stringify({ mode: "enabled", password: "other" }),
         headers: { "Content-Type": "application/json" },
       });
-      expect(resp.status).toBe(403);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "auth mode already configured",
+      });
     });
 
     it("settings.json omits default auth fields after setup", async () => {
@@ -126,7 +137,12 @@ describe("Auth setup flow", () => {
         body: JSON.stringify({ mode: "bogus" }),
         headers: { "Content-Type": "application/json" },
       });
-      expect(resp.status).toBe(400);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Bad Request",
+        status: 400,
+        detail: "invalid mode: bogus",
+      });
     });
 
     it("setup enabled without password returns 400", async () => {
@@ -134,7 +150,12 @@ describe("Auth setup flow", () => {
         body: JSON.stringify({ mode: "enabled" }),
         headers: { "Content-Type": "application/json" },
       });
-      expect(resp.status).toBe(400);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Bad Request",
+        status: 400,
+        detail: "password required when auth mode is enabled",
+      });
     });
 
     it("setup with malformed JSON returns 400", async () => {
@@ -143,13 +164,23 @@ describe("Auth setup flow", () => {
         body: "{invalid json",
         headers: { "Content-Type": "application/json" },
       });
-      expect(resp.status).toBe(400);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Bad Request",
+        status: 400,
+        detail: "The request body must be valid JSON.",
+      });
     });
 
     it("GET on setup endpoint returns 405", async () => {
       await sleep(STRICT_RATE_WAIT);
       const resp = await api.raw("GET", "/api/auth/setup");
-      expect(resp.status).toBe(405);
+      await expectProblem(resp, {
+        type: "about:blank",
+        title: "Method Not Allowed",
+        status: 405,
+        detail: "The request method is not supported for this endpoint.",
+      });
     });
   });
 
@@ -169,7 +200,12 @@ describe("Auth setup flow", () => {
 
     it("protected endpoints return 503 when mode is unset", async () => {
       const resp = await api.raw("GET", "/api/safes");
-      expect(resp.status).toBe(503);
+      await expectProblem(resp, {
+        type: "urn:pwsafe-service:problem:service-not-configured",
+        title: "Service not configured",
+        status: 503,
+        detail: "Authentication must be configured before this endpoint can be used.",
+      });
     });
 
     it("after disabled setup, login endpoint is not needed", async () => {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/rolledback/pwsafe-service/backend/internal/auth"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 )
 
 // RequireAuth middleware checks authentication based on the current mode
@@ -12,7 +13,7 @@ func RequireAuth(authService *auth.AuthService, trustedProxies []string, next ht
 		mode := authService.GetMode()
 		switch mode {
 		case "unset":
-			http.Error(w, "Service not configured", http.StatusServiceUnavailable)
+			problem.Write(w, http.StatusServiceUnavailable, problem.TypeServiceNotConfigured, "Service not configured", "Authentication must be configured before this endpoint can be used.")
 			return
 		case "disabled":
 			next(w, r)
@@ -27,13 +28,14 @@ func RequireAuth(authService *auth.AuthService, trustedProxies []string, next ht
 			ip := GetClientIP(r, trustedProxies)
 			sessionID := auth.GetSessionIDFromRequest(r)
 			if sessionID == "" || !authService.ValidateSession(sessionID, ip) {
-				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				w.Header().Set("WWW-Authenticate", `PWSafe realm="pwsafe-service"`)
+				problem.Write(w, http.StatusUnauthorized, problem.TypeAuthenticationRequired, "Authentication required", "A valid service session is required.")
 				return
 			}
 			auth.SetSessionCookie(w, sessionID, IsHTTPSRequest(r, trustedProxies), authService.GetSessionTimeout())
 			next(w, r)
 		default:
-			http.Error(w, "Service not configured", http.StatusServiceUnavailable)
+			problem.Write(w, http.StatusServiceUnavailable, problem.TypeServiceNotConfigured, "Service not configured", "Authentication must be configured before this endpoint can be used.")
 		}
 	}
 }

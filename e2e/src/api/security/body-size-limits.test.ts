@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem, problems } from "../../helpers/problem";
 import type { SafeFile } from "../../../../frontend/src/api/client";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,9 +25,7 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
       body: JSON.stringify({ password: oversizedPassword }),
       headers: { "Content-Type": "application/json" },
     });
-    expect(resp.status).toBe(413);
-    const body = await resp.json();
-    expect(body.error).toContain("too large");
+    await expectProblem(resp, problems.payloadTooLarge);
   });
 
   it("rejects oversized body on POST /api/safes/:id/entry", async () => {
@@ -37,9 +36,7 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
       body: JSON.stringify({ password: oversizedPassword, entryUuid: "00000000-0000-0000-0000-000000000000" }),
       headers: { "Content-Type": "application/json" },
     });
-    expect(resp.status).toBe(413);
-    const body = await resp.json();
-    expect(body.error).toContain("too large");
+    await expectProblem(resp, problems.payloadTooLarge);
   });
 
   it("rejects oversized body on PUT /api/providers/:id/files", async () => {
@@ -53,9 +50,12 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
       body: JSON.stringify({ files: oversizedFiles }),
       headers: { "Content-Type": "application/json" },
     });
-    expect(resp.status).toBe(413);
-    const body = await resp.json();
-    expect(body.error).toContain("too large");
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Request Entity Too Large",
+      status: 413,
+      detail: "Request body too large",
+    });
   });
 
   it("accepts normal-sized body on POST /api/safes/:id/unlock", async () => {
@@ -65,7 +65,7 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
       body: JSON.stringify({ password: "short" }),
       headers: { "Content-Type": "application/json" },
     });
-    // Should not be 413 — may be 401 (wrong password) but not body-too-large
+    // Should not be 413 — may be 422 (wrong password) but not body-too-large
     expect(resp.status).not.toBe(413);
   });
 });

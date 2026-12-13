@@ -3,6 +3,7 @@ package service
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,14 @@ import (
 
 	"github.com/rolledback/pwsafe-service/backend/internal/models"
 	"github.com/tkuhlman/gopwsafe/pwsafe"
+)
+
+var (
+	ErrSafeNotFound    = errors.New("safe not found")
+	ErrInvalidSafePath = errors.New("invalid safe path")
+	ErrSafeTooLarge    = errors.New("safe file too large")
+	ErrSafeUnlock      = errors.New("safe unlock failed")
+	ErrEntryNotFound   = errors.New("entry not found")
 )
 
 // SafeRef holds the provider and path for a safe, used in ID cache lookups
@@ -48,7 +57,7 @@ func (s *SafeService) ResolvePath(id string) (SafeRef, error) {
 
 	ref, exists := s.idCache[id]
 	if !exists {
-		return SafeRef{}, fmt.Errorf("safe not found: %s", id)
+		return SafeRef{}, fmt.Errorf("%w: %s", ErrSafeNotFound, id)
 	}
 	return ref, nil
 }
@@ -233,7 +242,7 @@ func (s *SafeService) ValidateSafePath(safePath string) (string, error) {
 	// Remove leading slash and "data/" prefix
 	cleanPath := strings.TrimPrefix(safePath, "/")
 	if !strings.HasPrefix(cleanPath, "data/") {
-		return "", fmt.Errorf("invalid safe path: must be within data directory")
+		return "", fmt.Errorf("%w: must be within data directory", ErrInvalidSafePath)
 	}
 	relativePath := strings.TrimPrefix(cleanPath, "data/")
 
@@ -242,12 +251,12 @@ func (s *SafeService) ValidateSafePath(safePath string) (string, error) {
 
 	absPath, err := validatePathWithinBase(absPath, s.dataDir)
 	if err != nil {
-		return "", fmt.Errorf("invalid safe path: %w", err)
+		return "", fmt.Errorf("%w: %v", ErrInvalidSafePath, err)
 	}
 
 	// Check file exists
 	if _, err := os.Stat(absPath); os.IsNotExist(err) {
-		return "", fmt.Errorf("safe file not found: %s", safePath)
+		return "", fmt.Errorf("%w: %s", ErrSafeNotFound, safePath)
 	}
 
 	return absPath, nil
@@ -265,12 +274,12 @@ func (s *SafeService) openSafe(safePath, password string) (*pwsafe.V3, error) {
 		return nil, err
 	}
 	if info.Size() > s.maxSafeFileSize {
-		return nil, fmt.Errorf("safe file exceeds maximum size (%d bytes)", s.maxSafeFileSize)
+		return nil, fmt.Errorf("%w: maximum is %d bytes", ErrSafeTooLarge, s.maxSafeFileSize)
 	}
 
 	db, err := pwsafe.OpenPWSafeFile(absPath, password)
 	if err != nil {
-		return nil, fmt.Errorf("failed to unlock safe: %w", err)
+		return nil, fmt.Errorf("%w: %v", ErrSafeUnlock, err)
 	}
 
 	return db, nil
@@ -298,7 +307,7 @@ func (s *SafeService) GetEntryPassword(safePath, password, entryUUID string) (st
 		}
 	}
 
-	return "", fmt.Errorf("entry not found: %s", entryUUID)
+	return "", fmt.Errorf("%w: %s", ErrEntryNotFound, entryUUID)
 }
 
 func (s *SafeService) buildGroupTree(db *pwsafe.V3) *models.SafeStructure {

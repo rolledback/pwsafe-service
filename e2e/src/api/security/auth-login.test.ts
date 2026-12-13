@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { ServerInstance } from "../../helpers/server";
 import { ApiClient } from "../../helpers/api-client";
+import { expectProblem, problems } from "../../helpers/problem";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // The strict rate limiter allows burst of 2 at 0.2 req/s.
 const STRICT_RATE_WAIT = 5500;
-
 describe("Auth login and logout", () => {
   let server: ServerInstance;
   let api: ApiClient;
@@ -38,7 +38,8 @@ describe("Auth login and logout", () => {
       body: JSON.stringify({ password: "wrongpass" }),
       headers: { "Content-Type": "application/json" },
     });
-    expect(resp.status).toBe(401);
+    expect(resp.headers.get("www-authenticate")).toBe('PWSafe realm="pwsafe-service"');
+    await expectProblem(resp, problems.invalidCredentials);
   });
 
   it("after login, protected endpoints return 200", async () => {
@@ -53,7 +54,8 @@ describe("Auth login and logout", () => {
   it("after logout, protected endpoints return 401", async () => {
     await api.logout();
     const resp = await api.raw("GET", "/api/safes");
-    expect(resp.status).toBe(401);
+    expect(resp.headers.get("www-authenticate")).toBe('PWSafe realm="pwsafe-service"');
+    await expectProblem(resp, problems.authenticationRequired);
   });
 
   it("login again after logout works", async () => {
@@ -93,14 +95,16 @@ describe("Auth login and logout", () => {
 
     // Old session (in api2) should now be invalid
     const resp = await api2.raw("GET", "/api/safes");
-    expect(resp.status).toBe(401);
+    expect(resp.headers.get("www-authenticate")).toBe('PWSafe realm="pwsafe-service"');
+    await expectProblem(resp, problems.authenticationRequired);
   });
 
   it("logout without session cookie returns 401", async () => {
     // Create a fresh client with no cookies
     const freshApi = new ApiClient(server.baseUrl, server.csrfToken);
     const resp = await freshApi.raw("POST", "/api/auth/logout");
-    expect(resp.status).toBe(401);
+    expect(resp.headers.get("www-authenticate")).toBe('PWSafe realm="pwsafe-service"');
+    await expectProblem(resp, problems.authenticationRequired);
   });
 
   it("malformed session cookie returns 401 not 500", async () => {
@@ -108,7 +112,8 @@ describe("Auth login and logout", () => {
     const badApi = new ApiClient(server.baseUrl, server.csrfToken);
     (badApi as any).cookies["pwsafe_session_id"] = "not-valid-hex!!!garbage";
     const resp = await badApi.raw("GET", "/api/safes");
-    expect(resp.status).toBe(401);
+    expect(resp.headers.get("www-authenticate")).toBe('PWSafe realm="pwsafe-service"');
+    await expectProblem(resp, problems.authenticationRequired);
   });
 
   it("oversized login body is rejected", async () => {
@@ -118,6 +123,11 @@ describe("Auth login and logout", () => {
       body: bigBody,
       headers: { "Content-Type": "application/json" },
     });
-    expect([400, 413]).toContain(resp.status);
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "The request body must be valid JSON.",
+    });
   });
 });

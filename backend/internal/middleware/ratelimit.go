@@ -9,6 +9,8 @@ import (
 
 	"github.com/rolledback/pwsafe-service/backend/internal/config"
 	"golang.org/x/time/rate"
+
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 )
 
 type visitor struct {
@@ -152,7 +154,7 @@ func (rl *RateLimiter) Limit(next http.HandlerFunc) http.HandlerFunc {
 		limiter := rl.getVisitor(ip)
 		if !limiter.Allow() {
 			log.Printf("Rate limit exceeded: ip=%s path=%s method=%s", ip, r.URL.Path, r.Method)
-			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
+			problem.Write(w, http.StatusTooManyRequests, problem.TypeRateLimitExceeded, "Rate limit exceeded", "Too many requests were sent. Try again later.")
 			return
 		}
 

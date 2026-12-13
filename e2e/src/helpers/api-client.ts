@@ -6,6 +6,7 @@ import type {
   ProviderFilesResponse,
   ProviderSyncResponse,
   ProviderFile,
+  ProblemDetails,
 } from "../../../frontend/src/api/client";
 
 export class ApiClient {
@@ -72,24 +73,27 @@ export class ApiClient {
     return resp.json();
   }
 
-  async unlockSafe(id: string, password: string): Promise<{ status: number; body: SafeStructure | { error: string } }> {
+  async unlockSafe(
+    id: string,
+    password: string,
+  ): Promise<{ status: number; contentType: string | null; body: SafeStructure | ProblemDetails }> {
     const resp = await this.raw("POST", `/api/safes/${id}/unlock`, {
       body: JSON.stringify({ password }),
       headers: { "Content-Type": "application/json" },
     });
-    return { status: resp.status, body: await resp.json() };
+    return { status: resp.status, contentType: resp.headers.get("content-type"), body: await resp.json() };
   }
 
   async getEntryPassword(
     id: string,
     password: string,
     entryUuid: string,
-  ): Promise<{ status: number; body: { password: string } | { error: string } }> {
+  ): Promise<{ status: number; contentType: string | null; body: { password: string } | ProblemDetails }> {
     const resp = await this.raw("POST", `/api/safes/${id}/entry`, {
       body: JSON.stringify({ password, entryUuid }),
       headers: { "Content-Type": "application/json" },
     });
-    return { status: resp.status, body: await resp.json() };
+    return { status: resp.status, contentType: resp.headers.get("content-type"), body: await resp.json() };
   }
 
   async listProviders(): Promise<ProvidersResponse> {

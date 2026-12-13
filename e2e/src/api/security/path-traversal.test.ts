@@ -1,5 +1,6 @@
 import { it, expect, describe } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem } from "../../helpers/problem";
 
 describeDualMode("Path Traversal Protection", {}, (getApi, getServer) => {
   it("PUT mock files with traversal path is rejected", async () => {
@@ -17,9 +18,12 @@ describeDualMode("Path Traversal Protection", {}, (getApi, getServer) => {
         ],
       }),
     });
-    expect(resp.status).toBe(400);
-    const body = await resp.json();
-    expect(body.error).toContain("traversal");
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "invalid file path: path traversal not allowed: ../../../../",
+    });
   });
 
   it("PUT mock files with traversal path does not persist to config", async () => {
@@ -55,9 +59,12 @@ describeDualMode("Path Traversal Protection", {}, (getApi, getServer) => {
   it("DELETE with traversal-like ID returns 404 (ID-based, no path exposure)", async () => {
     const api = getApi();
     const resp = await api.raw("DELETE", "/api/providers/static/files/..%2F..%2Ftest");
-    expect(resp.status).toBe(404);
-    const body = await resp.json();
-    expect(body.error).toBeTruthy();
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Not Found",
+      status: 404,
+      detail: "Safe not found",
+    });
   });
 
   it("/web/ path traversal does not leak file contents", async () => {

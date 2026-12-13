@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/rolledback/pwsafe-service/backend/internal/models"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/service"
 )
 
@@ -25,7 +26,7 @@ func (h *SafeHandler) ListSafes(w http.ResponseWriter, r *http.Request) {
 	safes, err := h.safeService.ListSafes()
 	if err != nil {
 		log.Printf("Error listing safes: %v", err)
-		h.respondError(w, "Failed to list safes", http.StatusInternalServerError)
+		problem.WriteStatus(w, http.StatusInternalServerError, "Failed to list safes.")
 		return
 	}
 
@@ -43,15 +44,15 @@ func (h *SafeHandler) UnlockSafe(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			h.respondError(w, "Request body too large", http.StatusRequestEntityTooLarge)
+			problem.Write(w, http.StatusRequestEntityTooLarge, problem.TypePayloadTooLarge, "Request body too large", "The request body exceeds the allowed size.")
 			return
 		}
-		h.respondError(w, "Invalid request body", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "The request body must be valid JSON.")
 		return
 	}
 
 	if req.Password == "" {
-		h.respondError(w, "Password is required", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "Password is required.")
 		return
 	}
 
@@ -75,15 +76,15 @@ func (h *SafeHandler) GetEntryPassword(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
-			h.respondError(w, "Request body too large", http.StatusRequestEntityTooLarge)
+			problem.Write(w, http.StatusRequestEntityTooLarge, problem.TypePayloadTooLarge, "Request body too large", "The request body exceeds the allowed size.")
 			return
 		}
-		h.respondError(w, "Invalid request body", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "The request body must be valid JSON.")
 		return
 	}
 
 	if req.Password == "" || req.EntryUUID == "" {
-		h.respondError(w, "Password and entryUuid are required", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "Password and entryUuid are required.")
 		return
 	}
 
@@ -105,23 +106,19 @@ func (h *SafeHandler) respondJSON(w http.ResponseWriter, data interface{}, statu
 	json.NewEncoder(w).Encode(data)
 }
 
-func (h *SafeHandler) respondError(w http.ResponseWriter, message string, status int) {
-	h.respondJSON(w, models.ErrorResponse{Error: message}, status)
-}
-
 // resolveSafeFromURL extracts the safe ID from URL and resolves it to a SafeRef.
 // Returns nil and false if an error occurred (error response already written).
 func (h *SafeHandler) resolveSafeFromURL(w http.ResponseWriter, r *http.Request, suffix string) (service.SafeRef, bool) {
 	id := extractSafeID(r.URL.Path, "/api/safes/", suffix)
 	if id == "" {
-		h.respondError(w, "Invalid safe identifier", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "A valid safe identifier is required.")
 		return service.SafeRef{}, false
 	}
 
 	ref, err := h.safeService.ResolvePath(id)
 	if err != nil {
 		log.Printf("Error resolving safe ID %s: %v", id, err)
-		h.respondError(w, "Safe not found", http.StatusNotFound)
+		problem.Write(w, http.StatusNotFound, problem.TypeSafeNotFound, "Safe not found", "The requested safe does not exist.")
 		return service.SafeRef{}, false
 	}
 
@@ -131,12 +128,19 @@ func (h *SafeHandler) resolveSafeFromURL(w http.ResponseWriter, r *http.Request,
 // handleSafeError classifies and responds to safe operation errors.
 func (h *SafeHandler) handleSafeError(w http.ResponseWriter, err error, context string) {
 	log.Printf("%s: %v", context, err)
-	if strings.Contains(err.Error(), "not found") {
-		h.respondError(w, err.Error(), http.StatusNotFound)
-	} else if strings.Contains(err.Error(), "directory traversal") || strings.Contains(err.Error(), "invalid safe path") || strings.Contains(err.Error(), "path traversal") {
-		h.respondError(w, "Invalid safe path", http.StatusBadRequest)
-	} else {
-		h.respondError(w, "Invalid password or corrupted file", http.StatusUnauthorized)
+	switch {
+	case errors.Is(err, service.ErrSafeNotFound):
+		problem.Write(w, http.StatusNotFound, problem.TypeSafeNotFound, "Safe not found", "The requested safe does not exist.")
+	case errors.Is(err, service.ErrEntryNotFound):
+		problem.Write(w, http.StatusNotFound, problem.TypeEntryNotFound, "Entry not found", "The requested safe entry does not exist.")
+	case errors.Is(err, service.ErrInvalidSafePath):
+		problem.Write(w, http.StatusBadRequest, problem.TypeInvalidSafePath, "Invalid safe path", "The safe path is invalid.")
+	case errors.Is(err, service.ErrSafeTooLarge):
+		problem.Write(w, http.StatusRequestEntityTooLarge, problem.TypePayloadTooLarge, "Safe file too large", "The safe exceeds the configured maximum file size.")
+	case errors.Is(err, service.ErrSafeUnlock):
+		problem.Write(w, http.StatusUnprocessableEntity, problem.TypeSafeUnlockFailed, "Safe could not be unlocked", "Invalid password or corrupted file.")
+	default:
+		problem.WriteStatus(w, http.StatusInternalServerError, "The safe operation failed.")
 	}
 }
 

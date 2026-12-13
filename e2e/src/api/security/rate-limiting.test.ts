@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { ServerInstance } from "../../helpers/server";
 import { ApiClient } from "../../helpers/api-client";
+import { expectProblem, problems } from "../../helpers/problem";
 
 describe("Rate Limiting", () => {
   let server: ServerInstance;
@@ -25,7 +26,7 @@ describe("Rate Limiting", () => {
       const safeId = safes.length > 0 ? safes[0].id : "nonexistent";
       const path = `/api/safes/${safeId}/unlock`;
 
-      const statuses: number[] = [];
+      const responses: Response[] = [];
 
       // Send 5 rapid requests — burst of 2 should pass, rest should be limited
       for (let i = 0; i < 5; i++) {
@@ -33,8 +34,9 @@ describe("Rate Limiting", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ password: "wrongpassword" }),
         });
-        statuses.push(resp.status);
+        responses.push(resp);
       }
+      const statuses = responses.map((response) => response.status);
 
       // First 2 requests should be allowed (burst), not rate-limited
       expect(statuses[0]).not.toBe(429);
@@ -46,6 +48,9 @@ describe("Rate Limiting", () => {
       // Majority of post-burst requests should be blocked
       const blocked = statuses.slice(2).filter((s) => s === 429).length;
       expect(blocked).toBeGreaterThanOrEqual(2);
+
+      const rateLimited = responses.find((response) => response.status === 429)!;
+      await expectProblem(rateLimited, problems.rateLimitExceeded);
     },
     { timeout: 15000 },
   );
@@ -104,6 +109,9 @@ describe("Web Rate Limiting", () => {
       // Multiple post-burst requests should be blocked
       const blocked = statuses.filter((s) => s === 429).length;
       expect(blocked).toBeGreaterThanOrEqual(3);
+
+      const rateLimited = responses.find((response) => response.status === 429)!;
+      await expectProblem(rateLimited, problems.rateLimitExceeded);
     },
     { timeout: 15000 },
   );

@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
 import { loadTestSafe } from "../../helpers/fixtures";
+import { expectProblem } from "../../helpers/problem";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -69,8 +70,11 @@ describeDualMode("Safe upload and delete management", {}, (getApi) => {
     await sleep(500);
     const resp = await api.deleteStaticSafe("0000000000000000");
 
-    expect(resp.status).toBe(404);
-    const body = await resp.json();
-    expect(body.error).toBeTruthy();
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Not Found",
+      status: 404,
+      detail: "Safe not found",
+    });
   });
 });

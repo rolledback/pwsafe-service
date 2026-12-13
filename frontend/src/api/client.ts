@@ -1,4 +1,23 @@
 const API_BASE_URL = "/api";
+const AUTHENTICATION_REQUIRED = "urn:pwsafe-service:problem:authentication-required";
+
+export type ProblemDetails = {
+  type: string;
+  title: string;
+  status: number;
+  detail?: string;
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly type: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 
 function getCsrfToken(): string {
   return (window as any).__PWSAFE_CSRF_TOKEN || "";
@@ -8,11 +27,25 @@ function apiHeaders(extra?: Record<string, string>): Record<string, string> {
   return { "X-PWSAFE-CSRF-Token": getCsrfToken(), ...extra };
 }
 
+async function apiError(response: Response, fallback: string): Promise<ApiError> {
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/problem+json")) {
+    const problem = (await response.json()) as ProblemDetails;
+    return new ApiError(problem.detail || problem.title || fallback, response.status, problem.type);
+  }
+
+  const text = (await response.text()).trim();
+  return new ApiError(text || fallback, response.status, "about:blank");
+}
+
 async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, { ...init, credentials: "include" });
   if (response.status === 401) {
-    window.location.href = "/web/login?expired=true";
-    throw new Error("Session expired");
+    const error = await apiError(response, "Authentication required");
+    if (error.type === AUTHENTICATION_REQUIRED) {
+      window.location.href = "/web/login?expired=true";
+    }
+    throw error;
   }
   return response;
 }
@@ -102,7 +135,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      throw new Error("Failed to fetch safes");
+      throw await apiError(response, "Failed to fetch safes");
     }
     return response.json();
   }
@@ -115,8 +148,7 @@ export class ApiClient {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to unlock safe");
+      throw await apiError(response, "Failed to unlock safe");
     }
 
     return response.json();
@@ -130,8 +162,7 @@ export class ApiClient {
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to get entry password");
+      throw await apiError(response, "Failed to get entry password");
     }
 
     const data: EntryPasswordResponse = await response.json();
@@ -145,7 +176,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      throw new Error("Failed to list providers");
+      throw await apiError(response, "Failed to list providers");
     }
     return response.json();
   }
@@ -155,7 +186,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      throw new Error(`Failed to get ${providerId} status`);
+      throw await apiError(response, `Failed to get ${providerId} status`);
     }
     return response.json();
   }
@@ -165,8 +196,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Failed to get ${providerId} auth URL`);
+      throw await apiError(response, `Failed to get ${providerId} auth URL`);
     }
     return response.json();
   }
@@ -177,8 +207,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Failed to disconnect ${providerId}`);
+      throw await apiError(response, `Failed to disconnect ${providerId}`);
     }
     return response.json();
   }
@@ -188,8 +217,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Failed to get ${providerId} files`);
+      throw await apiError(response, `Failed to get ${providerId} files`);
     }
     return response.json();
   }
@@ -201,8 +229,7 @@ export class ApiClient {
       body: JSON.stringify({ files }),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Failed to save ${providerId} files`);
+      throw await apiError(response, `Failed to save ${providerId} files`);
     }
     return response.json();
   }
@@ -213,8 +240,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || `Failed to sync ${providerId} files`);
+      throw await apiError(response, `Failed to sync ${providerId} files`);
     }
     return response.json();
   }
@@ -233,16 +259,16 @@ export class ApiClient {
       body: formData,
     });
 
-    const data = await response.json();
-
     if (response.status === 409) {
+      const data = await response.json();
       return { success: false, name: data.name, exists: true };
     }
 
     if (!response.ok) {
-      throw new Error(data.error || "Failed to upload safe");
+      throw await apiError(response, "Failed to upload safe");
     }
 
+    const data = await response.json();
     return { success: true, name: data.name };
   }
 
@@ -252,8 +278,7 @@ export class ApiClient {
       headers: apiHeaders(),
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to delete safe");
+      throw await apiError(response, "Failed to delete safe");
     }
     return response.json();
   }
@@ -272,7 +297,7 @@ export class ApiClient {
       credentials: "include",
       body: JSON.stringify({ mode, password }),
     });
-    if (!response.ok) throw new Error((await response.text()).trim());
+    if (!response.ok) throw await apiError(response, "Setup failed");
   }
 
   async login(password: string): Promise<void> {
@@ -282,7 +307,7 @@ export class ApiClient {
       credentials: "include",
       body: JSON.stringify({ password }),
     });
-    if (!response.ok) throw new Error((await response.text()).trim());
+    if (!response.ok) throw await apiError(response, "Login failed");
   }
 
   async logout(): Promise<void> {

@@ -1,30 +1,29 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem, expectProblemResult, problems } from "../../helpers/problem";
 import type { SafeFile } from "../../../../frontend/src/api/client";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-// The strict rate limiter allows burst of 2 at 0.2 req/s.
-// After the burst is consumed, wait for a token to refill.
-const STRICT_RATE_WAIT = 5500;
-
-describeDualMode("Safe access user journey", {}, (getApi) => {
+describeDualMode("Safe access user journey", { rateLimiter: { strict: { rate: 100, burst: 100 } } }, (getApi, getServer) => {
   let simpleSafe: SafeFile;
   let threeSafe: SafeFile;
+  let corruptSafe: SafeFile;
 
   it("find test safes", async () => {
     const api = getApi();
+    await writeFile(join(getServer().dataDir, "static", "corrupt.psafe3"), "not a password safe");
     const safes = await api.listSafes();
     simpleSafe = safes.find((s) => s.name === "simple.psafe3")!;
     threeSafe = safes.find((s) => s.name === "three.psafe3")!;
+    corruptSafe = safes.find((s) => s.name === "corrupt.psafe3")!;
     expect(simpleSafe).toBeDefined();
     expect(threeSafe).toBeDefined();
+    expect(corruptSafe).toBeDefined();
   });
 
   it("unlocks simple.psafe3 with correct password", async () => {
     const api = getApi();
-    // Wait for strict rate limiter to refill after auth setup/login during server start
-    await sleep(STRICT_RATE_WAIT);
     const { status, body } = await api.unlockSafe(simpleSafe.id, "password");
 
     expect(status).toBe(200);
@@ -44,7 +43,6 @@ describeDualMode("Safe access user journey", {}, (getApi) => {
 
   it("unlocks three.psafe3 and verifies multi-group structure", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
     const { status, body } = await api.unlockSafe(threeSafe.id, "three3#;");
 
     expect(status).toBe(200);
@@ -59,7 +57,6 @@ describeDualMode("Safe access user journey", {}, (getApi) => {
 
   it("retrieves entry password for a known entry", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
     const entryUuid = "c4dcfb52-b944-f141-af96-b746f184afe2";
 
     const { status, body } = await api.getEntryPassword(simpleSafe.id, "password", entryUuid);
@@ -69,30 +66,66 @@ describeDualMode("Safe access user journey", {}, (getApi) => {
     expect((body as { password: string }).password).toBe("password");
   });
 
-  it("returns error for wrong password", async () => {
+  it("returns a safe-unlock problem for a wrong password", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
-    const { status, body } = await api.unlockSafe(simpleSafe.id, "wrong-password");
+    const result = await api.unlockSafe(simpleSafe.id, "wrong-password");
 
-    expect(status).not.toBe(200);
-    expect("error" in body).toBe(true);
+    expectProblemResult(result, problems.safeUnlockFailed);
   });
 
-  it("returns 404 for non-existent safe ID", async () => {
+  it("returns the same safe-unlock problem for a corrupt safe", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
-    const { status, body } = await api.unlockSafe("non-existent-safe-id", "password");
+    const result = await api.unlockSafe(corruptSafe.id, "password");
 
-    expect(status).toBe(404);
-    expect("error" in body).toBe(true);
+    expectProblemResult(result, problems.safeUnlockFailed);
   });
 
-  it("returns error for wrong entry UUID", async () => {
+  it("returns a safe-unlock problem when retrieving an entry with a wrong password", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
-    const { status, body } = await api.getEntryPassword(simpleSafe.id, "password", "00000000-0000-0000-0000-000000000000");
+    const result = await api.getEntryPassword(simpleSafe.id, "wrong-password", "c4dcfb52-b944-f141-af96-b746f184afe2");
 
-    expect(status).not.toBe(200);
-    expect("error" in body).toBe(true);
+    expectProblemResult(result, problems.safeUnlockFailed);
+  });
+
+  it("returns a safe-not-found problem for a non-existent safe ID", async () => {
+    const api = getApi();
+    const result = await api.unlockSafe("non-existent-safe-id", "password");
+
+    expectProblemResult(result, problems.safeNotFound);
+  });
+
+  it("returns an entry-not-found problem for a wrong entry UUID", async () => {
+    const api = getApi();
+    const result = await api.getEntryPassword(simpleSafe.id, "password", "00000000-0000-0000-0000-000000000000");
+
+    expectProblemResult(result, problems.entryNotFound);
+  });
+
+  it("returns Problem Details for missing unlock fields", async () => {
+    const response = await getApi().raw("POST", `/api/safes/${simpleSafe.id}/unlock`, {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "Password is required.",
+    });
+  });
+
+  it("returns Problem Details for malformed unlock JSON", async () => {
+    const response = await getApi().raw("POST", `/api/safes/${simpleSafe.id}/unlock`, {
+      headers: { "Content-Type": "application/json" },
+      body: "{invalid",
+    });
+
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "The request body must be valid JSON.",
+    });
   });
 });

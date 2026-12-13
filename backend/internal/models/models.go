@@ -41,7 +41,3 @@ type EntryPasswordRequest struct {
 type EntryPasswordResponse struct {
 	Password string `json:"password"`
 }
-
-type ErrorResponse struct {
-	Error string `json:"error"`
-}

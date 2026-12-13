@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem } from "../../helpers/problem";
 
 describeDualMode("Headers and CORS", {}, (getApi) => {
   it("API response does NOT contain Access-Control-Allow-Origin", async () => {
@@ -79,5 +80,11 @@ describeDualMode("Headers and CORS", {}, (getApi) => {
     expect(resp.headers.get("x-content-type-options")).toBe("nosniff");
     expect(resp.headers.get("x-frame-options")).toBe("DENY");
     expect(resp.headers.get("referrer-policy")).toBe("no-referrer");
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Not Found",
+      status: 404,
+      detail: "The requested API endpoint does not exist.",
+    });
   });
 });

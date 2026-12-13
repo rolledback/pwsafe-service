@@ -3,6 +3,8 @@ package middleware
 import (
 	"crypto/subtle"
 	"net/http"
+
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 )
 
 func RequireCsrfToken(csrfToken string, next http.HandlerFunc) http.HandlerFunc {
@@ -20,7 +22,7 @@ func RequireCsrfToken(csrfToken string, next http.HandlerFunc) http.HandlerFunc 
 		}
 
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-PWSAFE-CSRF-Token")), []byte(csrfToken)) != 1 {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			problem.Write(w, http.StatusForbidden, problem.TypeRequestVerification, "Request verification failed", "The CSRF token is missing or invalid.")
 			return
 		}
 

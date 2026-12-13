@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rolledback/pwsafe-service/backend/internal/models"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/provider/mock"
 	"github.com/rolledback/pwsafe-service/backend/internal/service"
 )
@@ -44,12 +44,12 @@ func TestSaveFiles_OversizedBody_Rejected(t *testing.T) {
 		t.Errorf("Expected status 413 for oversized body, got %d", w.Code)
 	}
 
-	var errResp models.ErrorResponse
+	var errResp problem.Details
 	if err := json.NewDecoder(w.Body).Decode(&errResp); err != nil {
 		t.Fatalf("Failed to decode error response: %v", err)
 	}
-	if !strings.Contains(errResp.Error, "too large") {
-		t.Errorf("Expected error to mention 'too large', got %q", errResp.Error)
+	if !strings.Contains(errResp.Detail, "too large") {
+		t.Errorf("Expected error to mention 'too large', got %q", errResp.Detail)
 	}
 }
 

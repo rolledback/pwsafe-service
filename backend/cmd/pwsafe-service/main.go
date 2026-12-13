@@ -20,6 +20,7 @@ import (
 	"github.com/rolledback/pwsafe-service/backend/internal/config"
 	"github.com/rolledback/pwsafe-service/backend/internal/handlers"
 	"github.com/rolledback/pwsafe-service/backend/internal/middleware"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/provider"
 	"github.com/rolledback/pwsafe-service/backend/internal/provider/mock"
 	"github.com/rolledback/pwsafe-service/backend/internal/provider/oauthstate"
@@ -215,7 +216,7 @@ func main() {
 	// Redirect all non-/api routes to /web
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if len(r.URL.Path) >= 4 && r.URL.Path[:4] == "/api" {
-			http.NotFound(w, r)
+			problem.WriteStatus(w, http.StatusNotFound, "The requested API endpoint does not exist.")
 			return
 		}
 		if len(r.URL.Path) >= 4 && r.URL.Path[:4] == "/web" {

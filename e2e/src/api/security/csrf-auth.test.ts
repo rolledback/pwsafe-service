@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem, problems } from "../../helpers/problem";
 
 describeDualMode("CSRF Token Authentication", {}, (getApi) => {
   const getEndpoints = ["/api/safes", "/api/providers", "/api/providers/mock/status", "/api/providers/mock/files"];
@@ -15,7 +16,7 @@ describeDualMode("CSRF Token Authentication", {}, (getApi) => {
       it(`GET ${path} → 403`, async () => {
         const api = getApi();
         const resp = await api.raw("GET", path, { csrfToken: null });
-        expect(resp.status).toBe(403);
+        await expectProblem(resp, problems.requestVerificationFailed);
       });
     }
 
@@ -23,7 +24,7 @@ describeDualMode("CSRF Token Authentication", {}, (getApi) => {
       it(`${method} ${path} → 403`, async () => {
         const api = getApi();
         const resp = await api.raw(method, path, { csrfToken: null });
-        expect(resp.status).toBe(403);
+        await expectProblem(resp, problems.requestVerificationFailed);
       });
     }
   });
@@ -33,7 +34,7 @@ describeDualMode("CSRF Token Authentication", {}, (getApi) => {
       it(`GET ${path} → 403`, async () => {
         const api = getApi();
         const resp = await api.raw("GET", path, { csrfToken: "badtoken" });
-        expect(resp.status).toBe(403);
+        await expectProblem(resp, problems.requestVerificationFailed);
       });
     }
 
@@ -41,7 +42,7 @@ describeDualMode("CSRF Token Authentication", {}, (getApi) => {
       it(`${method} ${path} → 403`, async () => {
         const api = getApi();
         const resp = await api.raw(method, path, { csrfToken: "badtoken" });
-        expect(resp.status).toBe(403);
+        await expectProblem(resp, problems.requestVerificationFailed);
       });
     }
   });

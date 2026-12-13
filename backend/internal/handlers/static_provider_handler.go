@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/rolledback/pwsafe-service/backend/internal/models"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/service"
 )
 
@@ -238,5 +238,5 @@ func (h *StaticProviderHandler) respondJSON(w http.ResponseWriter, data interfac
 }
 
 func (h *StaticProviderHandler) respondError(w http.ResponseWriter, message string, status int) {
-	h.respondJSON(w, models.ErrorResponse{Error: message}, status)
+	problem.WriteStatus(w, status, message)
 }

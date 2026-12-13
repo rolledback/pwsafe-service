@@ -1,14 +1,20 @@
 import { it, expect } from "vitest";
 import { describeDualMode } from "../../helpers/dual-mode";
+import { expectProblem } from "../../helpers/problem";
+
+const invalidExtensionProblem = {
+  type: "about:blank",
+  title: "Bad Request",
+  status: 400,
+  detail: "Only .psafe3 files are allowed",
+};
 
 describeDualMode("Upload Validation", {}, (getApi) => {
   it("rejects upload with .txt extension", async () => {
     const api = getApi();
     const content = Buffer.from("fake content");
     const resp = await api.uploadStaticSafe("test.txt", content);
-    expect(resp.status).toBe(400);
-    const body = await resp.json();
-    expect(body.error).toContain(".psafe3");
+    await expectProblem(resp, invalidExtensionProblem);
   });
 
   it("accepts upload with .psafe3 extension", async () => {
@@ -23,14 +29,14 @@ describeDualMode("Upload Validation", {}, (getApi) => {
     const api = getApi();
     const content = Buffer.from("fake content");
     const resp = await api.uploadStaticSafe("noextension", content);
-    expect(resp.status).toBe(400);
+    await expectProblem(resp, invalidExtensionProblem);
   });
 
   it("rejects upload with .psafe3.txt double extension", async () => {
     const api = getApi();
     const content = Buffer.from("fake content");
     const resp = await api.uploadStaticSafe("test.psafe3.txt", content);
-    expect(resp.status).toBe(400);
+    await expectProblem(resp, invalidExtensionProblem);
   });
 
   it("rejects oversized file upload", async () => {
@@ -38,6 +44,11 @@ describeDualMode("Upload Validation", {}, (getApi) => {
     // Create a buffer slightly over 10MB (default maxSafeFileSize)
     const oversizedContent = Buffer.alloc(11 * 1024 * 1024, 0x41);
     const resp = await api.uploadStaticSafe("oversized.psafe3", oversizedContent);
-    expect(resp.status).toBe(413);
+    await expectProblem(resp, {
+      type: "about:blank",
+      title: "Request Entity Too Large",
+      status: 413,
+      detail: "Request body too large",
+    });
   });
 });

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/rolledback/pwsafe-service/backend/internal/models"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/service"
 	"github.com/rolledback/pwsafe-service/backend/internal/testutil"
 )
@@ -119,8 +120,8 @@ func TestUnlockSafe_WrongPassword(t *testing.T) {
 
 	handler.UnlockSafe(w, req)
 
-	if w.Code != http.StatusUnauthorized {
-		t.Errorf("Expected status 401, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("Expected status 422, got %d", w.Code)
 	}
 }
 
@@ -299,12 +300,12 @@ func TestUnlockSafe_OversizedBody_Rejected(t *testing.T) {
 		t.Errorf("Expected status 413 for oversized body, got %d", w.Code)
 	}
 
-	var errResp models.ErrorResponse
+	var errResp problem.Details
 	if err := json.NewDecoder(w.Body).Decode(&errResp); err != nil {
 		t.Fatalf("Failed to decode error response: %v", err)
 	}
-	if !strings.Contains(errResp.Error, "too large") {
-		t.Errorf("Expected error to mention 'too large', got %q", errResp.Error)
+	if !strings.Contains(errResp.Detail, "exceeds") {
+		t.Errorf("Expected error to mention the size limit, got %q", errResp.Detail)
 	}
 }
 
@@ -329,12 +330,12 @@ func TestGetEntryPassword_OversizedBody_Rejected(t *testing.T) {
 		t.Errorf("Expected status 413 for oversized body, got %d", w.Code)
 	}
 
-	var errResp models.ErrorResponse
+	var errResp problem.Details
 	if err := json.NewDecoder(w.Body).Decode(&errResp); err != nil {
 		t.Fatalf("Failed to decode error response: %v", err)
 	}
-	if !strings.Contains(errResp.Error, "too large") {
-		t.Errorf("Expected error to mention 'too large', got %q", errResp.Error)
+	if !strings.Contains(errResp.Detail, "exceeds") {
+		t.Errorf("Expected error to mention the size limit, got %q", errResp.Detail)
 	}
 }
 

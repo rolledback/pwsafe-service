@@ -39,6 +39,7 @@ export class ServerInstance {
   public csrfToken: string = "";
   public port: number = 0;
   public configDir: string = "";
+  public dataDir: string = "";
 
   constructor(options: ServerOptions = {}) {
     this.options = options;
@@ -50,6 +51,7 @@ export class ServerInstance {
     const configDir = join(this.tempDir, "config");
     this.configDir = configDir;
     const dataDir = join(this.tempDir, "data");
+    this.dataDir = dataDir;
     const staticDir = join(this.tempDir, "static");
     const staticDataDir = join(dataDir, "static");
 

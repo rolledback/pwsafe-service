@@ -613,8 +613,8 @@ func TestOpenSafe_RejectsOversizedFile(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for oversized file")
 	}
-	if !strings.Contains(err.Error(), "exceeds maximum size") {
-		t.Errorf("Expected 'exceeds maximum size' error, got: %v", err)
+	if !strings.Contains(err.Error(), "safe file too large") {
+		t.Errorf("Expected 'safe file too large' error, got: %v", err)
 	}
 }
 

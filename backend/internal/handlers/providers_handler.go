@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/rolledback/pwsafe-service/backend/internal/auth"
-	"github.com/rolledback/pwsafe-service/backend/internal/models"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 	"github.com/rolledback/pwsafe-service/backend/internal/service"
 )
 
@@ -285,5 +285,5 @@ func (h *ProvidersHandler) respondJSON(w http.ResponseWriter, data interface{}, 
 }
 
 func (h *ProvidersHandler) respondError(w http.ResponseWriter, message string, status int) {
-	h.respondJSON(w, models.ErrorResponse{Error: message}, status)
+	problem.WriteStatus(w, status, message)
 }

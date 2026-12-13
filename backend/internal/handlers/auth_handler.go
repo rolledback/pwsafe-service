@@ -6,6 +6,7 @@ import (
 
 	"github.com/rolledback/pwsafe-service/backend/internal/auth"
 	"github.com/rolledback/pwsafe-service/backend/internal/middleware"
+	"github.com/rolledback/pwsafe-service/backend/internal/problem"
 )
 
 // AuthHandler handles authentication endpoints
@@ -60,16 +61,16 @@ func (h *AuthHandler) Setup(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1024) // 1KB limit for auth JSON
 	var req setupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "The request body must be valid JSON.")
 		return
 	}
 
 	if err := h.authService.Setup(req.Mode, req.Password); err != nil {
 		if err.Error() == "auth mode already configured" {
-			http.Error(w, err.Error(), http.StatusForbidden)
+			problem.WriteStatus(w, http.StatusForbidden, err.Error())
 			return
 		}
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -84,13 +85,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	var req loginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		problem.WriteStatus(w, http.StatusBadRequest, "The request body must be valid JSON.")
 		return
 	}
 
 	sessionID, err := h.authService.Login(req.Password, ip)
 	if err != nil {
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		w.Header().Set("WWW-Authenticate", `PWSafe realm="pwsafe-service"`)
+		problem.Write(w, http.StatusUnauthorized, problem.TypeInvalidCredentials, "Invalid credentials", "The supplied service password is invalid.")
 		return
 	}
 
