@@ -57,6 +57,17 @@ test.describe("Mock provider lifecycle", () => {
       });
     });
 
+    test.describe("download failure", () => {
+      test.use({ serverOptions: { mockProvider: { downloadError: true } } });
+
+      test("shows a sync error when a selected file cannot be downloaded", async ({ page, appUrl }) => {
+        await connectMockProvider(page, appUrl);
+        const simpleRow = page.getByText("simple.psafe3", { exact: true }).locator("../..");
+        await simpleRow.locator(".toggle").click();
+        await expect(page.getByText("Failed to sync files. Please try again.")).toBeVisible();
+      });
+    });
+
     test.describe("account metadata", () => {
       test.use({
         serverOptions: {

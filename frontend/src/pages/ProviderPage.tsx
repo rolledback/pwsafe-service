@@ -35,6 +35,14 @@ function ProviderPage() {
   const pendingFilesRef = useRef<ProviderFile[] | null>(null);
   const nextSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const syncProvider = async () => {
+    if (!providerId) return;
+    const result = await api.syncProvider(providerId);
+    if (result.results.some((item) => !item.success)) {
+      throw new Error("Provider sync failed");
+    }
+  };
+
   // Update time display every 20 seconds
   useEffect(() => {
     const interval = setInterval(() => setTick((t) => t + 1), 20000);
@@ -168,7 +176,7 @@ function ProviderPage() {
       setError(null);
       try {
         await api.saveProviderFiles(providerId, filesToSave);
-        await api.syncProvider(providerId);
+        await syncProvider();
         await fetchFiles();
         await fetchStatus();
       } catch (err) {
@@ -189,7 +197,7 @@ function ProviderPage() {
     setSyncing(true);
     setError(null);
     try {
-      await api.syncProvider(providerId);
+      await syncProvider();
       await fetchFiles();
       await fetchStatus();
     } catch (err) {
