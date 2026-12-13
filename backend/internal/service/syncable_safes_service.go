@@ -141,7 +141,7 @@ func (s *SyncableSafesService) ListFiles(ctx context.Context) []SelectedFile {
 
 	// Merge: remote files + saved selection state, falling back to path+name
 	// matching when the id itself doesn't match anything saved.
-	var result []SelectedFile
+	result := make([]SelectedFile, 0, len(remoteFiles))
 	selectedCount := 0
 	seenIDs := make(map[string]bool, len(remoteFiles))
 	idMigrations := make(map[string]string) // old id -> new id
