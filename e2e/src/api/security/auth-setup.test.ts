@@ -5,8 +5,10 @@ import { ServerInstance } from "../../helpers/server";
 import { ApiClient } from "../../helpers/api-client";
 import { expectProblem } from "../../helpers/problem";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const STRICT_RATE_WAIT = 5500;
+const serverOptions = {
+  skipAuthSetup: true,
+  rateLimiter: { strict: { rate: 100, burst: 100 } },
+} as const;
 
 describe("Auth setup flow", () => {
   describe("disabled setup", () => {
@@ -14,7 +16,7 @@ describe("Auth setup flow", () => {
     let api: ApiClient;
 
     beforeAll(async () => {
-      server = new ServerInstance({ skipAuthSetup: true });
+      server = new ServerInstance(serverOptions);
       await server.start();
       api = new ApiClient(server.baseUrl, server.csrfToken);
     });
@@ -66,7 +68,7 @@ describe("Auth setup flow", () => {
     let api: ApiClient;
 
     beforeAll(async () => {
-      server = new ServerInstance({ skipAuthSetup: true });
+      server = new ServerInstance(serverOptions);
       await server.start();
       api = new ApiClient(server.baseUrl, server.csrfToken);
     });
@@ -123,7 +125,7 @@ describe("Auth setup flow", () => {
     let api: ApiClient;
 
     beforeAll(async () => {
-      server = new ServerInstance({ skipAuthSetup: true });
+      server = new ServerInstance(serverOptions);
       await server.start();
       api = new ApiClient(server.baseUrl, server.csrfToken);
     });
@@ -159,7 +161,6 @@ describe("Auth setup flow", () => {
     });
 
     it("setup with malformed JSON returns 400", async () => {
-      await sleep(STRICT_RATE_WAIT);
       const resp = await api.raw("POST", "/api/auth/setup", {
         body: "{invalid json",
         headers: { "Content-Type": "application/json" },
@@ -173,7 +174,6 @@ describe("Auth setup flow", () => {
     });
 
     it("GET on setup endpoint returns 405", async () => {
-      await sleep(STRICT_RATE_WAIT);
       const resp = await api.raw("GET", "/api/auth/setup");
       await expectProblem(resp, {
         type: "about:blank",
@@ -189,7 +189,7 @@ describe("Auth setup flow", () => {
     let api: ApiClient;
 
     beforeAll(async () => {
-      server = new ServerInstance({ skipAuthSetup: true });
+      server = new ServerInstance(serverOptions);
       await server.start();
       api = new ApiClient(server.baseUrl, server.csrfToken);
     });

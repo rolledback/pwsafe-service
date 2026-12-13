@@ -4,28 +4,17 @@ import { ApiClient } from "../../helpers/api-client";
 import { expectProblem, problems } from "../../helpers/problem";
 
 describe("Rate Limiting", () => {
-  let server: ServerInstance;
-  let api: ApiClient;
-
-  beforeAll(async () => {
-    server = new ServerInstance();
+  async function startServer() {
+    const server = new ServerInstance({ skipAuthSetup: true, authMode: "disabled" });
     await server.start();
-    api = new ApiClient(server.baseUrl, server.csrfToken);
-    // Wait for strict rate limiter to refill after auth setup call during start
-    await new Promise((r) => setTimeout(r, 5500));
-  });
+    return { server, api: new ApiClient(server.baseUrl, server.csrfToken) };
+  }
 
-  afterAll(async () => {
-    await server.stop();
-  });
+  it("unlock endpoint rate limits after burst allowance (0.2 req/s, burst 2)", { timeout: 15_000 }, async () => {
+    const { server, api } = await startServer();
+    const path = "/api/safes/nonexistent/unlock";
 
-  it(
-    "unlock endpoint rate limits after burst allowance (0.2 req/s, burst 2)",
-    async () => {
-      const safes = await api.listSafes();
-      const safeId = safes.length > 0 ? safes[0].id : "nonexistent";
-      const path = `/api/safes/${safeId}/unlock`;
-
+    try {
       const responses: Response[] = [];
 
       // Send 5 rapid requests — burst of 2 should pass, rest should be limited
@@ -51,34 +40,35 @@ describe("Rate Limiting", () => {
 
       const rateLimited = responses.find((response) => response.status === 429)!;
       await expectProblem(rateLimited, problems.rateLimitExceeded);
-    },
-    { timeout: 15000 },
-  );
-
-  it("spoofed X-Forwarded-For does NOT bypass rate limiting", async () => {
-    // Wait for rate limiter to refill
-    await new Promise((r) => setTimeout(r, 5500));
-
-    const safes = await api.listSafes();
-    const safeId = safes.length > 0 ? safes[0].id : "nonexistent";
-    const path = `/api/safes/${safeId}/unlock`;
-
-    const statuses: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const resp = await api.raw("POST", path, {
-        headers: {
-          "Content-Type": "application/json",
-          "X-Forwarded-For": `10.0.0.${i}`,
-        },
-        body: JSON.stringify({ password: "wrong" }),
-      });
-      statuses.push(resp.status);
+    } finally {
+      await server.stop();
     }
+  });
 
-    // Should still be rate limited despite spoofed XFF — no trusted proxies
-    // configured, so real IP (127.0.0.1) is used for all requests
-    expect(statuses.slice(2)).toContain(429);
-  }, 15000);
+  it("spoofed X-Forwarded-For does NOT bypass rate limiting", { timeout: 15_000 }, async () => {
+    const { server, api } = await startServer();
+    const path = "/api/safes/nonexistent/unlock";
+
+    try {
+      const statuses: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const resp = await api.raw("POST", path, {
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": `10.0.0.${i}`,
+          },
+          body: JSON.stringify({ password: "wrong" }),
+        });
+        statuses.push(resp.status);
+      }
+
+      // Should still be rate limited despite spoofed XFF — no trusted proxies
+      // configured, so real IP (127.0.0.1) is used for all requests
+      expect(statuses.slice(2)).toContain(429);
+    } finally {
+      await server.stop();
+    }
+  });
 });
 
 describe("Web Rate Limiting", () => {
@@ -93,26 +83,22 @@ describe("Web Rate Limiting", () => {
     await server.stop();
   });
 
-  it(
-    "/web/ rate limits after burst allowance",
-    async () => {
-      // Default web tier: 50 req/s, burst 50. Fire 60 parallel requests to exhaust burst.
-      const responses = await Promise.all(Array.from({ length: 60 }, () => fetch(`${server.baseUrl}/web/`)));
-      const statuses = responses.map((r) => r.status);
+  it("/web/ rate limits after burst allowance", { timeout: 15_000 }, async () => {
+    // Default web tier: 50 req/s, burst 50. Fire 60 parallel requests to exhaust burst.
+    const responses = await Promise.all(Array.from({ length: 60 }, () => fetch(`${server.baseUrl}/web/`)));
+    const statuses = responses.map((r) => r.status);
 
-      // Early requests should succeed
-      expect(statuses[0]).toBe(200);
+    // Early requests should succeed
+    expect(statuses[0]).toBe(200);
 
-      // At least one request should be rate limited
-      expect(statuses).toContain(429);
+    // At least one request should be rate limited
+    expect(statuses).toContain(429);
 
-      // Multiple post-burst requests should be blocked
-      const blocked = statuses.filter((s) => s === 429).length;
-      expect(blocked).toBeGreaterThanOrEqual(3);
+    // Multiple post-burst requests should be blocked
+    const blocked = statuses.filter((s) => s === 429).length;
+    expect(blocked).toBeGreaterThanOrEqual(3);
 
-      const rateLimited = responses.find((response) => response.status === 429)!;
-      await expectProblem(rateLimited, problems.rateLimitExceeded);
-    },
-    { timeout: 15000 },
-  );
+    const rateLimited = responses.find((response) => response.status === 429)!;
+    await expectProblem(rateLimited, problems.rateLimitExceeded);
+  });
 });

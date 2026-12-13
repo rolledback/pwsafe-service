@@ -3,16 +3,16 @@ import { ServerInstance } from "../../helpers/server";
 import { ApiClient } from "../../helpers/api-client";
 import { expectProblem, problems } from "../../helpers/problem";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-// The strict rate limiter allows burst of 2 at 0.2 req/s.
-const STRICT_RATE_WAIT = 5500;
 describe("Auth login and logout", () => {
   let server: ServerInstance;
   let api: ApiClient;
 
   beforeAll(async () => {
-    server = new ServerInstance({ authMode: "enabled", password: "testpass" });
+    server = new ServerInstance({
+      authMode: "enabled",
+      password: "testpass",
+      rateLimiter: { strict: { rate: 100, burst: 100 } },
+    });
     await server.start();
     api = new ApiClient(server.baseUrl, server.csrfToken);
   });
@@ -33,7 +33,6 @@ describe("Auth login and logout", () => {
   });
 
   it("login with wrong password fails", async () => {
-    await sleep(STRICT_RATE_WAIT);
     const resp = await api.raw("POST", "/api/auth/login", {
       body: JSON.stringify({ password: "wrongpass" }),
       headers: { "Content-Type": "application/json" },
@@ -43,7 +42,6 @@ describe("Auth login and logout", () => {
   });
 
   it("after login, protected endpoints return 200", async () => {
-    await sleep(STRICT_RATE_WAIT);
     await api.login("testpass");
     const resp = await api.raw("GET", "/api/safes");
     expect(resp.status).toBe(200);
@@ -59,7 +57,6 @@ describe("Auth login and logout", () => {
   });
 
   it("login again after logout works", async () => {
-    await sleep(STRICT_RATE_WAIT);
     await api.login("testpass");
     const resp = await api.raw("GET", "/api/safes");
     expect(resp.status).toBe(200);
@@ -68,7 +65,6 @@ describe("Auth login and logout", () => {
   });
 
   it("auth status shows authenticated after login", async () => {
-    await sleep(STRICT_RATE_WAIT);
     await api.login("testpass");
     const resp = await api.raw("GET", "/api/auth/status");
     expect(resp.status).toBe(200);
@@ -78,7 +74,6 @@ describe("Auth login and logout", () => {
   });
 
   it("re-login invalidates prior session", async () => {
-    await sleep(STRICT_RATE_WAIT);
     await api.login("testpass");
 
     // Save current session cookie
@@ -90,7 +85,6 @@ describe("Auth login and logout", () => {
     (api2 as any).cookies["pwsafe_session_id"] = (api as any).cookies["pwsafe_session_id"];
 
     // Login again with the main client (invalidates old session from same IP)
-    await sleep(STRICT_RATE_WAIT);
     await api.login("testpass");
 
     // Old session (in api2) should now be invalid
@@ -117,7 +111,6 @@ describe("Auth login and logout", () => {
   });
 
   it("oversized login body is rejected", async () => {
-    await sleep(STRICT_RATE_WAIT);
     const bigBody = JSON.stringify({ password: "x".repeat(2000) });
     const resp = await api.raw("POST", "/api/auth/login", {
       body: bigBody,

@@ -3,9 +3,7 @@ import { describeDualMode } from "../../helpers/dual-mode";
 import { loadTestSafe } from "../../helpers/fixtures";
 import { expectProblem } from "../../helpers/problem";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-describeDualMode("Safe upload and delete management", {}, (getApi) => {
+describeDualMode("Safe upload and delete management", { rateLimiter: { standard: { rate: 100, burst: 100 } } }, (getApi) => {
   const uploadName = "uploaded-test.psafe3";
 
   it("uploads a safe file and it appears in the safe list", async () => {
@@ -46,8 +44,6 @@ describeDualMode("Safe upload and delete management", {}, (getApi) => {
 
   it("deletes the uploaded safe and it disappears from safe list", async () => {
     const api = getApi();
-    // Allow general rate limiter to refill after previous requests
-    await sleep(500);
 
     // Find the safe ID for the uploaded file
     const safes = await api.listSafes();
@@ -67,7 +63,6 @@ describeDualMode("Safe upload and delete management", {}, (getApi) => {
 
   it("returns error when deleting a non-existent safe", async () => {
     const api = getApi();
-    await sleep(500);
     const resp = await api.deleteStaticSafe("0000000000000000");
 
     await expectProblem(resp, {

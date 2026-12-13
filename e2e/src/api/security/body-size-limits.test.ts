@@ -3,10 +3,7 @@ import { describeDualMode } from "../../helpers/dual-mode";
 import { expectProblem, problems } from "../../helpers/problem";
 import type { SafeFile } from "../../../../frontend/src/api/client";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const STRICT_RATE_WAIT = 5500;
-
-describeDualMode("Body Size Limits", {}, (getApi) => {
+describeDualMode("Body Size Limits", { rateLimiter: { strict: { rate: 100, burst: 100 } } }, (getApi) => {
   let safeId: string;
 
   it("find a test safe for body limit tests", async () => {
@@ -19,7 +16,6 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
 
   it("rejects oversized body on POST /api/safes/:id/unlock", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
     const oversizedPassword = "a".repeat(2000);
     const resp = await api.raw("POST", `/api/safes/${safeId}/unlock`, {
       body: JSON.stringify({ password: oversizedPassword }),
@@ -30,7 +26,6 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
 
   it("rejects oversized body on POST /api/safes/:id/entry", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
     const oversizedPassword = "a".repeat(2000);
     const resp = await api.raw("POST", `/api/safes/${safeId}/entry`, {
       body: JSON.stringify({ password: oversizedPassword, entryUuid: "00000000-0000-0000-0000-000000000000" }),
@@ -60,7 +55,6 @@ describeDualMode("Body Size Limits", {}, (getApi) => {
 
   it("accepts normal-sized body on POST /api/safes/:id/unlock", async () => {
     const api = getApi();
-    await sleep(STRICT_RATE_WAIT);
     const resp = await api.raw("POST", `/api/safes/${safeId}/unlock`, {
       body: JSON.stringify({ password: "short" }),
       headers: { "Content-Type": "application/json" },

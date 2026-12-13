@@ -87,8 +87,15 @@ export class ServerInstance {
     if (this.options.defaultTheme) {
       settings.defaultTheme = this.options.defaultTheme;
     }
+    const auth: Record<string, string> = {};
     if (this.options.sessionTimeout) {
-      settings.auth = { sessionTimeout: this.options.sessionTimeout };
+      auth.sessionTimeout = this.options.sessionTimeout;
+    }
+    if (this.options.skipAuthSetup && this.options.authMode) {
+      auth.mode = this.options.authMode;
+    }
+    if (Object.keys(auth).length > 0) {
+      settings.auth = auth;
     }
     if (this.options.rateLimiter) {
       settings.rateLimiter = this.options.rateLimiter;
