@@ -57,6 +57,12 @@ Configure the service using environment variables:
 go test ./...
 ```
 
+Check for unreachable code:
+
+```bash
+bash scripts/check-dead-code.sh
+```
+
 Test .psafe3 files are located in `testdata/` directory:
 - `simple.psafe3` - Single entry, password: `password`
 - `three.psafe3` - Multiple groups/entries, password: `three3#;`

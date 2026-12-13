@@ -32,6 +32,10 @@ jobs:
         working-directory: ./backend
         run: go mod download
 
+      - name: Check dead code
+        working-directory: ./backend
+        run: bash scripts/check-dead-code.sh
+
       - name: Run tests
         working-directory: ./backend
         run: |

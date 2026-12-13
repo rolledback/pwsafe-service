@@ -225,14 +225,6 @@ func (s *SafeService) scanDirectory(dir, source string, recursive bool) ([]model
 	return safes, nil
 }
 
-func getRelativePath(base, target string) string {
-	rel, err := filepath.Rel(base, target)
-	if err != nil || rel == "." {
-		return ""
-	}
-	return rel
-}
-
 // ValidateSafePath validates that the given path is within the data directory
 // and returns the absolute filesystem path if valid.
 func (s *SafeService) ValidateSafePath(safePath string) (string, error) {

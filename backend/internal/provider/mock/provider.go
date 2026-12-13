@@ -129,16 +129,6 @@ func (p *Provider) SetStatus(status *provider.ConnectionStatus) {
 	p.status = status
 }
 
-// SetIcon sets the provider icon
-func (p *Provider) SetIcon(icon string) {
-	p.icon = icon
-}
-
-// SetBrandColor sets the provider brand color
-func (p *Provider) SetBrandColor(color string) {
-	p.brandColor = color
-}
-
 // ============ IDENTITY ============
 
 func (p *Provider) ID() string {

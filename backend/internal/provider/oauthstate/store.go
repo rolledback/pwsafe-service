@@ -87,13 +87,6 @@ func (s *Store) cleanup() {
 	}
 }
 
-// Len returns the number of entries (for testing).
-func (s *Store) Len() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.entries)
-}
-
 // CleanupNow runs cleanup immediately (for testing).
 func (s *Store) CleanupNow() {
 	s.cleanup()
