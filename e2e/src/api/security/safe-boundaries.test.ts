@@ -54,5 +54,13 @@ describeDualMode(
         detail: "The request body must be valid JSON.",
       });
     });
+
+    it("returns safe-not-found for entry requests against a missing safe", async () => {
+      const response = await getApi().raw("POST", "/api/safes/missing/entry", {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "password", entryUuid: "missing" }),
+      });
+      await expectProblem(response, problems.safeNotFound);
+    });
   },
 );

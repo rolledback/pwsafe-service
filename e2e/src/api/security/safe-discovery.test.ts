@@ -17,12 +17,16 @@ describeDualMode("Safe discovery rules", {}, (getApi, getServer) => {
     await mkdir(manualDir, { recursive: true });
     await copyFile(source, join(manualDir, "visible.psafe3"));
     await writeFile(join(manualDir, ".hidden.psafe3"), "hidden");
+    const hiddenDir = join(dataDir, "manual", ".hidden");
+    await mkdir(hiddenDir);
+    await copyFile(source, join(hiddenDir, "hidden-dir.psafe3"));
 
     const safes = await getApi().listSafes();
     const names = safes.map((safe) => safe.name);
     expect(names).not.toContain(".hidden.psafe3");
     expect(names).not.toContain("nested.psafe3");
     expect(names).not.toContain("linked.psafe3");
+    expect(names).not.toContain("hidden-dir.psafe3");
 
     const manualSafe = safes.find((safe) => safe.name === "visible.psafe3");
     expect(manualSafe).toBeDefined();

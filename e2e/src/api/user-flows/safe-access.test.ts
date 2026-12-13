@@ -8,6 +8,7 @@ import type { SafeFile } from "../../../../frontend/src/api/client";
 describeDualMode("Safe access user journey", { rateLimiter: { strict: { rate: 100, burst: 100 } } }, (getApi, getServer) => {
   let simpleSafe: SafeFile;
   let threeSafe: SafeFile;
+  let structureSafe: SafeFile;
   let corruptSafe: SafeFile;
 
   it("find test safes", async () => {
@@ -16,9 +17,11 @@ describeDualMode("Safe access user journey", { rateLimiter: { strict: { rate: 10
     const safes = await api.listSafes();
     simpleSafe = safes.find((s) => s.name === "simple.psafe3")!;
     threeSafe = safes.find((s) => s.name === "three.psafe3")!;
+    structureSafe = safes.find((s) => s.name === "structure.psafe3")!;
     corruptSafe = safes.find((s) => s.name === "corrupt.psafe3")!;
     expect(simpleSafe).toBeDefined();
     expect(threeSafe).toBeDefined();
+    expect(structureSafe).toBeDefined();
     expect(corruptSafe).toBeDefined();
   });
 
@@ -53,6 +56,25 @@ describeDualMode("Safe access user journey", { rateLimiter: { strict: { rate: 10
     expect(groupNames).toContain("group1");
     expect(groupNames).toContain("group2");
     expect(groupNames).toContain("group 3");
+  });
+
+  it("unlocks root entries and nested repeated groups", async () => {
+    const { status, body } = await getApi().unlockSafe(structureSafe.id, "structure-password");
+
+    expect(status).toBe(200);
+    const structure = body as { groups: any[]; entries: any[] };
+    expect(structure.entries).toEqual([
+      expect.objectContaining({
+        title: "Root entry",
+        username: "root-user",
+      }),
+    ]);
+
+    const parent = structure.groups.find((group) => group.name === "Parent");
+    expect(parent).toBeDefined();
+    expect(parent.groups.map((group: any) => group.name).sort()).toEqual(["Child", "Sibling"]);
+    const child = parent.groups.find((group: any) => group.name === "Child");
+    expect(child.entries.map((entry: any) => entry.title).sort()).toEqual(["Child one", "Child two"]);
   });
 
   it("retrieves entry password for a known entry", async () => {

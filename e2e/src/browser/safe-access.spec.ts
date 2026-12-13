@@ -40,6 +40,19 @@ test.describe("Safe access journeys", () => {
     await expect(page.getByText("No matching entries found")).toBeVisible();
   });
 
+  test("renders root entries and repeated nested groups", async ({ page, appUrl }) => {
+    await openSafeUnlock(page, appUrl, "structure.psafe3");
+    await page.getByLabel("Master Password").fill("structure-password");
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+
+    await expect(page.getByText("Root entry [root-user]", { exact: true })).toBeVisible();
+    await page.getByText("Parent", { exact: true }).click();
+    await page.getByText("Child", { exact: true }).click();
+    await expect(page.getByText("Child one [child-one]", { exact: true })).toBeVisible();
+    await expect(page.getByText("Child two [child-two]", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sibling", { exact: true })).toBeVisible();
+  });
+
   test("returns direct safe views to unlock with a relock message", async ({ page, appUrl }) => {
     const unlockUrl = await openSafeUnlock(page, appUrl);
     await page.goto(unlockUrl.replace("/unlock/", "/safe/"));

@@ -60,11 +60,29 @@ This directory contains Password Safe v3 (.psafe3) files for development and tes
 
 ---
 
+### 3. structure.psafe3
+**Password:** `structure-password`
+
+**Source:** Generated with the gopwsafe library for this repository.
+
+**Structure:**
+- **Root entry:** `Root entry`
+- **Nested groups:**
+  - `Parent.Child`
+    - `Child one`
+    - `Child two`
+  - `Parent.Sibling`
+    - `Sibling entry`
+
+**Use Case:** Root-entry handling, nested groups, and multiple entries sharing a group.
+
+---
+
 ## Notes
 
 - All test files are committed to the repository for development purposes only
 - These files contain test data only and should never be used for storing real passwords
-- File extensions: `.dat` files from gopwsafe have been renamed to `.psafe3` for consistency
+- The original gopwsafe `.dat` fixtures have been renamed to `.psafe3` for consistency
 - All files are compatible with Password Safe v3 format and can be opened with the gopwsafe library
 
 ## License
