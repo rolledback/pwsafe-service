@@ -20,45 +20,38 @@ func isSafeFile(name string) bool {
 // and returns the absolute path if valid. Returns an error if path traversal is detected.
 // Uses EvalSymlinks to resolve symlinks before checking containment.
 func validatePathWithinBase(path, base string) (string, error) {
-	absPath, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		// File doesn't exist yet - resolve the parent directory
-		// Walk up until we find an existing ancestor, then append remaining components
-		absPath, err = resolveWithExistingAncestor(path)
-		if err != nil {
-			return "", fmt.Errorf("invalid path: %w", err)
-		}
-	}
-	absPath, err = filepath.Abs(absPath)
+	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("invalid path: %w", err)
 	}
-
-	absBase, err := filepath.EvalSymlinks(base)
+	absBase, err := filepath.Abs(base)
 	if err != nil {
-		absBase, err = resolveWithExistingAncestor(base)
-		if err != nil {
-			return "", fmt.Errorf("invalid base directory: %w", err)
-		}
+		return "", fmt.Errorf("invalid base directory: %w", err)
 	}
-	absBase, err = filepath.Abs(absBase)
+
+	resolvedPath, err := resolveWithExistingAncestor(absPath)
+	if err != nil {
+		return "", fmt.Errorf("invalid path: %w", err)
+	}
+	resolvedBase, err := resolveWithExistingAncestor(absBase)
 	if err != nil {
 		return "", fmt.Errorf("invalid base directory: %w", err)
 	}
 
 	absPath = filepath.Clean(absPath)
-	absBase = filepath.Clean(absBase)
+	resolvedPath = filepath.Clean(resolvedPath)
+	resolvedBase = filepath.Clean(resolvedBase)
 
-	if absPath == absBase {
+	if resolvedPath == resolvedBase {
 		return absPath, nil
 	}
 
-	baseWithSep := absBase
+	baseWithSep := resolvedBase
 	if !strings.HasSuffix(baseWithSep, string(filepath.Separator)) {
 		baseWithSep += string(filepath.Separator)
 	}
 
-	if !strings.HasPrefix(absPath, baseWithSep) {
+	if !strings.HasPrefix(resolvedPath, baseWithSep) {
 		return "", fmt.Errorf("path traversal not allowed")
 	}
 

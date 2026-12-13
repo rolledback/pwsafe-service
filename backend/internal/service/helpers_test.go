@@ -3,7 +3,6 @@ package service
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -132,10 +131,9 @@ func TestValidatePathWithinBase_NormalPathWithinBaseAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	// Should resolve to a path within base
-	resolved, _ := filepath.EvalSymlinks(base)
-	if !strings.HasPrefix(absPath, resolved) {
-		t.Errorf("expected path %q to be within base %q", absPath, resolved)
+	expected, _ := filepath.Abs(file)
+	if absPath != expected {
+		t.Errorf("expected %q, got %q", expected, absPath)
 	}
 }
 
