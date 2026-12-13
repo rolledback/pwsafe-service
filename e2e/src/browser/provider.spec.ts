@@ -97,6 +97,36 @@ test.describe("Mock provider lifecycle", () => {
     await expect(syncedSafe).toBeVisible();
   });
 
+  test("deselects the last safe without showing a sync failure", async ({ page, appUrl }) => {
+    test.setTimeout(60_000);
+    await connectMockProvider(page, appUrl);
+
+    const toggle = page.getByText("simple.psafe3", { exact: true }).locator("../..").locator(".toggle");
+    const selectedSync = page.waitForResponse(
+      (response) => response.url().endsWith("/api/providers/mock/sync") && response.request().method() === "POST",
+    );
+    await toggle.click();
+    expect((await selectedSync).ok()).toBe(true);
+    await expect(page.getByRole("button", { name: "Sync", exact: true })).toBeEnabled();
+    await expect(toggle).toHaveClass(/\bactive\b/);
+
+    const emptySync = page.waitForResponse(
+      (response) => response.url().endsWith("/api/providers/mock/sync") && response.request().method() === "POST",
+    );
+    await toggle.click();
+    const response = await emptySync;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toEqual({ results: [] });
+    await expect(page.getByRole("button", { name: "Sync", exact: true })).toBeEnabled();
+    await expect(toggle).not.toHaveClass(/\bactive\b/);
+    await expect(page.locator(".error-banner")).not.toBeVisible();
+    await expect(page).toHaveURL(/\/web\/add\/mock$/);
+
+    await page.getByRole("button", { name: "✕" }).click();
+    await page.getByRole("button", { name: "✕" }).click();
+    await expect(page.locator(".item-row").filter({ hasText: "Mock Provider" })).toHaveCount(0);
+  });
+
   test("disconnects and removes synced provider safes", async ({ page, appUrl }) => {
     await connectMockProvider(page, appUrl);
 
