@@ -419,8 +419,8 @@ func (p *OneDriveProvider) searchRemoteFiles(ctx context.Context, accessToken st
 	var files []provider.RemoteFile
 	for _, item := range searchResp.Value {
 		// Filter to only .psafe3 files (search may return partial matches).
-		if !strings.HasSuffix(strings.ToLower(item.Name), ".psafe3") {
-			log.Printf("%s: ListRemoteFiles: filtering out non-.psafe3 item %q (path %q)", p.id, item.Name, item.ParentReference.Path)
+		if item.Folder != nil || !strings.HasSuffix(strings.ToLower(item.Name), ".psafe3") {
+			log.Printf("%s: ListRemoteFiles: filtering out item %q (path %q)", p.id, item.Name, item.ParentReference.Path)
 			continue
 		}
 		path := normalizeParentPath(item.ParentReference.Path)
