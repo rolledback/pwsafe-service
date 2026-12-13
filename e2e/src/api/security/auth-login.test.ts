@@ -110,6 +110,21 @@ describe("Auth login and logout", () => {
     await expectProblem(resp, problems.authenticationRequired);
   });
 
+  it("non-hex session cookie returns 401 not 500", async () => {
+    const badApi = new ApiClient(server.baseUrl, server.csrfToken);
+    (badApi as any).cookies["pwsafe_session_id"] = "z".repeat(32);
+    const response = await badApi.raw("GET", "/api/safes");
+    await expectProblem(response, problems.authenticationRequired);
+  });
+
+  it("malformed cookie syntax returns 401 not 500", async () => {
+    const freshApi = new ApiClient(server.baseUrl, server.csrfToken);
+    const response = await freshApi.raw("GET", "/api/safes", {
+      headers: { Cookie: "pwsafe_session_id=%zz" },
+    });
+    await expectProblem(response, problems.authenticationRequired);
+  });
+
   it("oversized login body is rejected", async () => {
     const bigBody = JSON.stringify({ password: "x".repeat(2000) });
     const resp = await api.raw("POST", "/api/auth/login", {

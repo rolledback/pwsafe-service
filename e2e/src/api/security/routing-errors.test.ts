@@ -98,6 +98,19 @@ describeDualMode(
       expect(response.status).toBe(404);
     });
 
+    it("rejects malformed provider file selections", async () => {
+      const response = await getApi().raw("PUT", "/api/providers/mock/files", {
+        headers: { "Content-Type": "application/json" },
+        body: "{invalid",
+      });
+      await expectProblem(response, {
+        type: "about:blank",
+        title: "Bad Request",
+        status: 400,
+        detail: "Invalid request body",
+      });
+    });
+
     it("redirects non-API paths into the web application", async () => {
       const response = await getApi().raw("GET", "/nested/page", { csrfToken: null });
       expect(response.status).toBe(301);

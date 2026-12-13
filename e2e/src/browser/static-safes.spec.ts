@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises";
+import { chmod, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test, expect } from "./fixtures";
 
@@ -84,5 +84,18 @@ test.describe("Static safe management", () => {
     await uploadedRow.getByRole("button", { name: "Delete" }).click();
 
     await expect(page.getByText("Invalid safe path")).toBeVisible();
+  });
+
+  test("shows an upload error when the static directory is not writable", async ({ page, appUrl, server }) => {
+    test.skip(process.platform === "win32", "POSIX permissions required");
+    await openUpload(page, appUrl);
+    const staticDir = join(server.dataDir, "static");
+    await chmod(staticDir, 0o500);
+    try {
+      await uploadTestSafe(page.locator('input[type="file"]'));
+      await expect(page.getByText("Failed to save file")).toBeVisible();
+    } finally {
+      await chmod(staticDir, 0o700);
+    }
   });
 });

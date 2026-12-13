@@ -79,6 +79,39 @@ describe("Web Rate Limiting", () => {
     await server.start();
   });
 
+  describe("Invalid Rate Limiting Configuration", () => {
+    let server: ServerInstance;
+    let api: ApiClient;
+
+    beforeAll(async () => {
+      server = new ServerInstance({
+        rateLimiter: {
+          strict: { rate: -1, burst: 0 },
+        },
+      });
+      await server.start();
+      api = new ApiClient(server.baseUrl, server.csrfToken);
+    });
+
+    afterAll(async () => {
+      await server.stop();
+    });
+
+    it("falls back to the strict tier defaults", async () => {
+      const first = await api.raw("POST", "/api/safes/nonexistent/unlock", {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "wrong" }),
+      });
+      expect(first.status).not.toBe(429);
+
+      const second = await api.raw("POST", "/api/safes/nonexistent/unlock", {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "wrong" }),
+      });
+      await expectProblem(second, problems.rateLimitExceeded);
+    });
+  });
+
   afterAll(async () => {
     await server.stop();
   });

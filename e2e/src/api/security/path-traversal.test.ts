@@ -82,6 +82,11 @@ describeDualMode("Path Traversal Protection", {}, (getApi, getServer) => {
     expect(body).toContain("</html>");
   });
 
+  it("rejects malformed paths that begin with /web", async () => {
+    const response = await getApi().raw("GET", "/web-invalid", { csrfToken: null });
+    expect(response.status).toBe(404);
+  });
+
   it("/web/ with Windows-reserved characters returns 400", async () => {
     const api = getApi();
     const resp = await api.raw("GET", "/web/%3Cscript%3E", { csrfToken: null });
@@ -89,6 +94,13 @@ describeDualMode("Path Traversal Protection", {}, (getApi, getServer) => {
       expect(resp.status).toBe(400);
     }
   });
+
+  for (const encodedControl of ["%00", "%1F", "%7F"]) {
+    it(`/web/ rejects control character ${encodedControl}`, async () => {
+      const response = await getApi().raw("GET", `/web/${encodedControl}`, { csrfToken: null });
+      expect(response.status).toBe(400);
+    });
+  }
 
   const traversalPatterns = ["..%2F", "..%252F"];
 

@@ -35,6 +35,52 @@ describeDualMode("Upload Validation", { rateLimiter: { standard: { rate: 100, bu
     });
   });
 
+  it("rejects filenames that sanitize to empty", async () => {
+    const boundary = "pwsafe-boundary";
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="???"',
+      "Content-Type: application/octet-stream",
+      "",
+      "fake safe",
+      `--${boundary}--`,
+      "",
+    ].join("\r\n");
+    const response = await getApi().raw("POST", "/api/providers/static/files", {
+      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "Invalid filename",
+    });
+  });
+
+  it("rejects special path filenames", async () => {
+    const boundary = "pwsafe-boundary";
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="."',
+      "Content-Type: application/octet-stream",
+      "",
+      "fake safe",
+      `--${boundary}--`,
+      "",
+    ].join("\r\n");
+    const response = await getApi().raw("POST", "/api/providers/static/files", {
+      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "Invalid filename",
+    });
+  });
+
   it("sanitizes path components from uploaded filenames", async () => {
     const boundary = "pwsafe-boundary";
     const body = [
@@ -53,6 +99,12 @@ describeDualMode("Upload Validation", { rateLimiter: { standard: { rate: 100, bu
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true, name: "nested.psafe3" });
+  });
+
+  it("rejects filenames whose extension is removed by length limiting", async () => {
+    const filename = `${"a".repeat(256)}.psafe3`;
+    const response = await getApi().uploadStaticSafe(filename, Buffer.from("safe"));
+    await expectProblem(response, invalidExtensionProblem);
   });
 
   it("rejects upload with .txt extension", async () => {
@@ -94,6 +146,18 @@ describeDualMode("Upload Validation", { rateLimiter: { standard: { rate: 100, bu
       title: "Request Entity Too Large",
       status: 413,
       detail: "Request body too large",
+    });
+  });
+
+  describeDualMode("Post-parse upload size validation", { maxSafeFileSize: 100 }, (getApi) => {
+    it("removes a file that exceeds the configured limit after multipart parsing", async () => {
+      const response = await getApi().uploadStaticSafe("too-large.psafe3", Buffer.alloc(101, 0x41));
+      await expectProblem(response, {
+        type: "about:blank",
+        title: "Request Entity Too Large",
+        status: 413,
+        detail: "File exceeds maximum size (100 bytes)",
+      });
     });
   });
 });

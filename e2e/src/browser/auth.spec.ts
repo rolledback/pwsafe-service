@@ -1,3 +1,5 @@
+import { chmod } from "node:fs/promises";
+import { join } from "node:path";
 import { test, expect } from "./fixtures";
 
 test.describe("Authentication journeys", () => {
@@ -12,6 +14,28 @@ test.describe("Authentication journeys", () => {
 
       await expect(page).toHaveURL(/\/web\/$/);
       await expect(page.getByRole("heading", { name: "Select a Password Safe" })).toBeVisible();
+    });
+
+    test.describe("setup persistence failure", () => {
+      test.use({ serverOptions: { skipAuthSetup: true } });
+
+      test("shows the settings write failure without leaving setup", async ({ page, appUrl, server }) => {
+        test.skip(process.platform === "win32", "POSIX permissions required");
+        await page.goto(appUrl);
+        await page.getByRole("button", { name: "Set Up Password" }).click();
+        await page.getByLabel("Password", { exact: true }).fill("testpass");
+        await page.getByLabel("Confirm Password").fill("testpass");
+
+        const settingsPath = join(server.configDir, "settings.json");
+        await chmod(settingsPath, 0o400);
+        try {
+          await page.getByRole("button", { name: "Set Password" }).click();
+          await expect(page.getByText(/failed to save settings/)).toBeVisible();
+          await expect(page.getByText("Welcome to pwsafe-service")).toBeVisible();
+        } finally {
+          await chmod(settingsPath, 0o600);
+        }
+      });
     });
 
     test("validates setup, creates a password, and logs in", async ({ page, appUrl }) => {
@@ -44,6 +68,26 @@ test.describe("Authentication journeys", () => {
         password: "testpass",
         sessionTimeout: "1s",
       },
+    });
+
+    test.describe("invalid authentication settings", () => {
+      test.use({
+        serverOptions: {
+          authMode: "enabled",
+          password: "testpass",
+          sessionTimeout: "invalid",
+          bcryptCost: 2,
+          maxSessions: -1,
+          maxSessionLifetime: "invalid",
+        },
+      });
+
+      test("falls back to usable defaults", async ({ page, appUrl }) => {
+        await page.goto(appUrl);
+        await page.getByLabel("Password").fill("testpass");
+        await page.getByRole("button", { name: "Login" }).click();
+        await expect(page.getByRole("heading", { name: "Select a Password Safe" })).toBeVisible();
+      });
     });
 
     test("redirects an expired session to login with context", async ({ page, appUrl, server }) => {
