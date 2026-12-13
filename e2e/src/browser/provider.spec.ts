@@ -12,7 +12,7 @@ async function openMockProvider(page: import("@playwright/test").Page, appUrl: s
 async function connectMockProvider(page: import("@playwright/test").Page, appUrl: string) {
   await openMockProvider(page, appUrl);
   await page.getByRole("button", { name: "Connect" }).click();
-  await expect(page.getByText("Connected Account")).toBeVisible();
+  await expect(page.locator(".account-card.connected")).toBeVisible();
   await expect(page.getByText("Available Safes")).toBeVisible();
 }
 
@@ -24,6 +24,52 @@ test.describe("Mock provider lifecycle", () => {
     await expect(page.getByText("three.psafe3", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reauth" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  });
+
+  test.describe("Mock provider failures", () => {
+    test.describe("status failure", () => {
+      test.use({ serverOptions: { mockProvider: { statusError: true } } });
+
+      test("shows a provider status error", async ({ page, appUrl }) => {
+        await openMockProvider(page, appUrl);
+        await expect(page.getByText("Failed to check provider connection status.")).toBeVisible();
+      });
+    });
+
+    test.describe("authentication failure", () => {
+      test.use({ serverOptions: { mockProvider: { authError: true } } });
+
+      test("shows an authentication startup error", async ({ page, appUrl }) => {
+        await openMockProvider(page, appUrl);
+        await page.getByRole("button", { name: "Connect" }).click();
+        await expect(page.getByText("Failed to start authentication. Please try again.")).toBeVisible();
+      });
+    });
+
+    test.describe("disconnect failure", () => {
+      test.use({ serverOptions: { mockProvider: { disconnectError: true } } });
+
+      test("shows a disconnect error and remains connected", async ({ page, appUrl }) => {
+        await connectMockProvider(page, appUrl);
+        await page.getByRole("button", { name: "Disconnect" }).click();
+        await expect(page.getByText("Failed to disconnect. Please try again.")).toBeVisible();
+        await expect(page.getByText("Connected Account")).toBeVisible();
+      });
+    });
+
+    test.describe("account metadata", () => {
+      test.use({
+        serverOptions: {
+          mockProvider: { accountName: "Mock User", accountEmail: "mock@example.com" },
+        },
+      });
+
+      test("shows the connected account email", async ({ page, appUrl }) => {
+        await connectMockProvider(page, appUrl);
+        await expect(page.getByText("Mock User")).toBeVisible();
+        await expect(page.getByText("mock@example.com")).toBeVisible();
+      });
+    });
   });
 
   test("selects and syncs a remote safe into the browse list", async ({ page, appUrl }) => {

@@ -52,6 +52,48 @@ describeDualMode("Corrupt provider configuration", providerTestOptions, (getApi,
   });
 });
 
+describeDualMode("Missing selected provider files", providerTestOptions, (getApi, getServer) => {
+  it("warns when a selected remote file disappears from the listing", async () => {
+    const providerDir = join(getServer().dataDir, "mock");
+    await mkdir(providerDir, { recursive: true });
+    await writeFile(
+      join(providerDir, ".config.json"),
+      JSON.stringify({
+        files: [{ id: "missing", name: "missing.psafe3", path: "/", selected: true }],
+      }),
+    );
+
+    const { files } = await getApi().getProviderFiles("mock");
+    expect(files.every((file) => file.id !== "missing")).toBe(true);
+    expect(getServer().getLogs()).toContain('previously-selected file "missing.psafe3"');
+  });
+});
+
+describeDualMode("Invalid saved provider paths", providerTestOptions, (getApi, getServer) => {
+  it("reports invalid paths during sync without touching outside files", async () => {
+    const { url } = await getApi().getProviderAuthUrl("mock");
+    await getApi().raw("GET", url.replace(getServer().baseUrl, ""));
+
+    const providerDir = join(getServer().dataDir, "mock");
+    await mkdir(providerDir, { recursive: true });
+    await writeFile(
+      join(providerDir, ".config.json"),
+      JSON.stringify({
+        files: [{ id: "simple.psafe3", name: "simple.psafe3", path: "../../../../", selected: true }],
+      }),
+    );
+
+    const { results } = await getApi().syncProvider("mock");
+    expect(results).toEqual([
+      {
+        name: "simple.psafe3",
+        success: false,
+        error: "path traversal not allowed: ../../../../",
+      },
+    ]);
+  });
+});
+
 describeDualMode("Provider sync failure results", providerTestOptions, (getApi, getServer) => {
   it("connects the mock provider", async () => {
     await connectMock(getApi(), getServer());

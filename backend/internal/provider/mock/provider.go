@@ -3,6 +3,7 @@ package mock
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -40,6 +41,39 @@ func Factory(providerID string, dataDir string, baseURL string, providerConfig m
 		files:       []provider.RemoteFile{},
 		content:     make(map[string][]byte),
 		status:      &provider.ConnectionStatus{Connected: false}, // Start disconnected
+	}
+	if providerConfig["authError"] == true {
+		p.AuthError = errors.New("mock auth failure")
+	}
+	if providerConfig["statusError"] == true {
+		p.StatusError = errors.New("mock status failure")
+	}
+	if providerConfig["listError"] == true {
+		p.ListError = errors.New("mock list failure")
+	}
+	if providerConfig["downloadError"] == true {
+		p.DownloadError = errors.New("mock download failure")
+	}
+	if providerConfig["disconnectError"] == true {
+		p.DisconnectError = errors.New("mock disconnect failure")
+	}
+	if providerConfig["readError"] == true {
+		p.ReadError = true
+	}
+	if accountEmail, ok := providerConfig["accountEmail"].(string); ok {
+		p.status.AccountEmail = accountEmail
+	}
+	if accountName, ok := providerConfig["accountName"].(string); ok {
+		p.status.AccountName = accountName
+	}
+	if connected, ok := providerConfig["connected"].(bool); ok {
+		p.status.Connected = connected
+	}
+	if needsReauth, ok := providerConfig["needsReauth"].(bool); ok {
+		p.status.NeedsReauth = needsReauth
+	}
+	if providerConfig["factoryError"] == true {
+		return nil, errors.New("mock factory failure")
 	}
 
 	// Scan testdata/ for .psafe3 files
@@ -87,9 +121,12 @@ type Provider struct {
 	status      *provider.ConnectionStatus
 
 	// Error simulation
-	ListError     error
-	DownloadError error
-	AuthError     error
+	ListError       error
+	DownloadError   error
+	AuthError       error
+	StatusError     error
+	DisconnectError error
+	ReadError       bool
 
 	// Call tracking
 	DownloadedFiles []string
@@ -176,12 +213,18 @@ func (p *Provider) HandleCallback(ctx context.Context, code string, state string
 
 func (p *Provider) Disconnect(ctx context.Context) error {
 	p.DisconnectCalls++
+	if p.DisconnectError != nil {
+		return p.DisconnectError
+	}
 	p.status.Connected = false
 	p.status.NeedsReauth = false
 	return nil
 }
 
 func (p *Provider) GetConnectionStatus(ctx context.Context, attemptRefresh bool) (*provider.ConnectionStatus, error) {
+	if p.StatusError != nil {
+		return nil, p.StatusError
+	}
 	return p.status, nil
 }
 
@@ -208,9 +251,28 @@ func (p *Provider) DownloadFile(ctx context.Context, fileID string) (*provider.D
 
 	p.DownloadedFiles = append(p.DownloadedFiles, fileID)
 
+	if p.ReadError {
+		return &provider.DownloadResult{
+			Content:      io.NopCloser(&errorReader{}),
+			LastModified: "Mon, 24 Jan 2026 12:00:00 GMT",
+		}, nil
+	}
+
 	// Return an in-memory reader - no filesystem needed!
 	return &provider.DownloadResult{
 		Content:      io.NopCloser(bytes.NewReader(content)),
 		LastModified: "Mon, 24 Jan 2026 12:00:00 GMT",
 	}, nil
+}
+
+type errorReader struct {
+	read bool
+}
+
+func (r *errorReader) Read(p []byte) (int, error) {
+	if !r.read {
+		r.read = true
+		return copy(p, []byte("partial")), nil
+	}
+	return 0, errors.New("mock read failure")
 }

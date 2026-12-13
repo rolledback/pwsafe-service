@@ -76,3 +76,21 @@ If you are unable to set up any of the currently supported providers, you can en
 ```
 
 The mock provider loads the safes from the `backend/testdata/` directory. Therefore the mock provider does not work for a deployed instance of the service.
+
+For end-to-end failure testing, the mock provider accepts boolean fault options:
+
+```json
+{
+  "providers": {
+    "mock": {
+      "authError": true,
+      "statusError": true,
+      "listError": true,
+      "downloadError": true,
+      "disconnectError": true
+    }
+  }
+}
+```
+
+Enable only the fault needed by a test scenario.
