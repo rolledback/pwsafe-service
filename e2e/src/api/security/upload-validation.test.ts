@@ -9,7 +9,52 @@ const invalidExtensionProblem = {
   detail: "Only .psafe3 files are allowed",
 };
 
-describeDualMode("Upload Validation", {}, (getApi) => {
+describeDualMode("Upload Validation", { rateLimiter: { standard: { rate: 100, burst: 100 } } }, (getApi) => {
+  it("rejects malformed multipart uploads", async () => {
+    const response = await getApi().raw("POST", "/api/providers/static/files", {
+      headers: { "Content-Type": "multipart/form-data; boundary=broken" },
+      body: "--broken",
+    });
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "Failed to parse upload",
+    });
+  });
+
+  it("rejects multipart uploads without a file", async () => {
+    const response = await getApi().raw("POST", "/api/providers/static/files", {
+      body: new FormData(),
+    });
+    await expectProblem(response, {
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "No file provided",
+    });
+  });
+
+  it("sanitizes path components from uploaded filenames", async () => {
+    const boundary = "pwsafe-boundary";
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="../../nested.psafe3"',
+      "Content-Type: application/octet-stream",
+      "",
+      "fake safe",
+      `--${boundary}--`,
+      "",
+    ].join("\r\n");
+    const response = await getApi().raw("POST", "/api/providers/static/files", {
+      headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, name: "nested.psafe3" });
+  });
+
   it("rejects upload with .txt extension", async () => {
     const api = getApi();
     const content = Buffer.from("fake content");

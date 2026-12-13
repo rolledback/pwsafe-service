@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test, expect } from "./fixtures";
 
 async function openMockProvider(page: import("@playwright/test").Page, appUrl: string) {
@@ -51,5 +53,18 @@ test.describe("Mock provider lifecycle", () => {
     await page.getByRole("button", { name: "✕" }).click();
     await page.getByRole("button", { name: "✕" }).click();
     await expect(page.getByText("Mock Provider", { exact: true })).not.toBeVisible();
+  });
+
+  test("recovers remote files from corrupt saved state and reports sync failure", async ({ page, appUrl, server }) => {
+    await connectMockProvider(page, appUrl);
+    const configDir = join(server.dataDir, "mock");
+    await mkdir(configDir, { recursive: true });
+    await writeFile(join(configDir, ".config.json"), "{invalid");
+
+    await page.reload();
+    await expect(page.getByText("simple.psafe3", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Sync" }).click();
+    await expect(page.getByText("Failed to sync files. Please try again.")).toBeVisible();
   });
 });

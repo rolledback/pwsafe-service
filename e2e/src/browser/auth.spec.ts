@@ -65,6 +65,44 @@ test.describe("Authentication journeys", () => {
     });
   });
 
+  test.describe("session policy", () => {
+    test.use({
+      serverOptions: {
+        authMode: "enabled",
+        password: "testpass",
+        maxSessions: 2,
+        trustedProxies: ["127.0.0.1"],
+      },
+    });
+
+    test("evicts the oldest browser session when the cap is exceeded", async ({ browser, server }) => {
+      const contexts = await Promise.all(
+        ["10.0.0.1", "10.0.0.2", "10.0.0.3"].map((ip) => browser.newContext({ extraHTTPHeaders: { "X-Real-IP": ip } })),
+      );
+
+      try {
+        const pages = await Promise.all(contexts.map((context) => context.newPage()));
+        for (const page of pages) {
+          await page.goto(`${server.baseUrl}/web/`);
+          await page.getByLabel("Password").fill("testpass");
+          await page.getByRole("button", { name: "Login" }).click();
+          await expect(page.getByRole("heading", { name: "Select a Password Safe" })).toBeVisible();
+        }
+
+        await pages[0].getByText("Add Safes", { exact: true }).click();
+        await expect(pages[0]).toHaveURL(/\/web\/login\?expired=true$/);
+        await expect(pages[0].getByText("Session expired. Please log in again.")).toBeVisible();
+
+        for (const page of pages.slice(1)) {
+          await page.getByText("Add Safes", { exact: true }).click();
+          await expect(page.getByRole("heading", { name: "Add Safes" })).toBeVisible();
+        }
+      } finally {
+        await Promise.all(contexts.map((context) => context.close()));
+      }
+    });
+  });
+
   test("unknown routes return to the safe list", async ({ page, appUrl }) => {
     await page.goto(new URL("does-not-exist", appUrl).toString());
     await expect(page).toHaveURL(/\/web\/?$/);

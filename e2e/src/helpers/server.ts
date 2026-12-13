@@ -17,9 +17,12 @@ export interface RateLimitTierOptions {
 export interface ServerOptions {
   syncInterval?: string; // e.g., "3s", "15m"
   defaultTheme?: "light" | "dark";
+  maxSafeFileSize?: number;
   authMode?: "disabled" | "enabled";
   password?: string;
   sessionTimeout?: string; // e.g., "2s", "3m"
+  maxSessions?: number;
+  maxSessionLifetime?: string;
   skipAuthSetup?: boolean; // skip auto-setup (for auth-setup tests)
   trustedProxies?: string[]; // IPs allowed to set proxy headers
   relativePaths?: boolean; // pass config, data, and static directories relative to backend/
@@ -87,9 +90,18 @@ export class ServerInstance {
     if (this.options.defaultTheme) {
       settings.defaultTheme = this.options.defaultTheme;
     }
-    const auth: Record<string, string> = {};
+    if (this.options.maxSafeFileSize) {
+      settings.maxSafeFileSize = this.options.maxSafeFileSize;
+    }
+    const auth: Record<string, string | number> = {};
     if (this.options.sessionTimeout) {
       auth.sessionTimeout = this.options.sessionTimeout;
+    }
+    if (this.options.maxSessions) {
+      auth.maxSessions = this.options.maxSessions;
+    }
+    if (this.options.maxSessionLifetime) {
+      auth.maxSessionLifetime = this.options.maxSessionLifetime;
     }
     if (this.options.skipAuthSetup && this.options.authMode) {
       auth.mode = this.options.authMode;

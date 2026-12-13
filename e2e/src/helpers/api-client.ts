@@ -17,10 +17,10 @@ export class ApiClient {
     private csrfToken: string,
   ) {}
 
-  async login(password: string): Promise<void> {
+  async login(password: string, headers: Record<string, string> = {}): Promise<void> {
     const resp = await this.raw("POST", "/api/auth/login", {
       body: JSON.stringify({ password }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
     });
     if (resp.status !== 200) throw new Error(`Login failed: ${resp.status}`);
     const setCookie = resp.headers.get("set-cookie");

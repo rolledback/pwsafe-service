@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { test, expect } from "./fixtures";
 
 const SIMPLE_SAFE = resolve(import.meta.dirname, "../../../backend/testdata/simple.psafe3");
@@ -59,5 +59,30 @@ test.describe("Static safe management", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await uploadedRow.getByRole("button", { name: "Delete" }).click();
     await expect(uploadedRow).not.toBeVisible();
+  });
+
+  test("sanitizes path components from browser-provided filenames", async ({ page, appUrl }) => {
+    await openUpload(page, appUrl);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "../../nested.psafe3",
+      mimeType: "application/octet-stream",
+      buffer: await readFile(SIMPLE_SAFE),
+    });
+
+    await expect(page.getByText("nested.psafe3", { exact: true })).toBeVisible();
+    await expect(page.getByText("../../nested.psafe3", { exact: true })).not.toBeVisible();
+  });
+
+  test("shows an error when an uploaded safe disappears before deletion", async ({ page, appUrl, server }) => {
+    await openUpload(page, appUrl);
+    await uploadTestSafe(page.locator('input[type="file"]'));
+    const uploadedRow = page.locator(".file-row").filter({ hasText: UPLOAD_NAME });
+    await expect(uploadedRow).toBeVisible();
+
+    await rm(join(server.dataDir, "static", UPLOAD_NAME));
+    page.once("dialog", (dialog) => dialog.accept());
+    await uploadedRow.getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByText("Invalid safe path")).toBeVisible();
   });
 });

@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { test, expect } from "./fixtures";
 import { openSafeUnlock, unlockSafe } from "./helpers";
 
@@ -53,5 +55,28 @@ test.describe("Safe access journeys", () => {
 
     await expect(page).toHaveURL(/\/web\/unlock\/missing-safe$/);
     await expect(page.getByText("The requested safe does not exist.")).toBeVisible();
+  });
+
+  test("shows a missing-safe error when a listed file disappears before unlock", async ({ page, appUrl, server }) => {
+    await openSafeUnlock(page, appUrl);
+    await rm(join(server.dataDir, "static", "simple.psafe3"));
+    await page.getByLabel("Master Password").fill("password");
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/web\/unlock\/[^/]+$/);
+    await expect(page.getByText("The requested safe does not exist.")).toBeVisible();
+  });
+
+  test.describe("configured safe size limit", () => {
+    test.use({ serverOptions: { maxSafeFileSize: 100 } });
+
+    test("shows an inline error when a safe exceeds the configured maximum", async ({ page, appUrl }) => {
+      await openSafeUnlock(page, appUrl);
+      await page.getByLabel("Master Password").fill("password");
+      await page.getByRole("button", { name: "Unlock", exact: true }).click();
+
+      await expect(page).toHaveURL(/\/web\/unlock\/[^/]+$/);
+      await expect(page.getByText("The safe exceeds the configured maximum file size.")).toBeVisible();
+    });
   });
 });
