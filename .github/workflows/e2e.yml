@@ -43,6 +43,10 @@ jobs:
         working-directory: ./e2e
         run: npm ci
 
+      - name: Install browser
+        working-directory: ./e2e
+        run: npx playwright install --with-deps chromium
+
       - name: Create coverage directory
         run: mkdir -p /tmp/e2e-coverdata
 

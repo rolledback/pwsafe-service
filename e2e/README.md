@@ -20,7 +20,15 @@ cd frontend && npm run build
 ```bash
 cd e2e
 npm install
+npx playwright install chromium
 npm test
+```
+
+Run one layer independently:
+
+```bash
+npm run test:api
+npm run test:browser
 ```
 
 ## Architecture
@@ -29,5 +37,5 @@ Each test file starts its own server instance on an OS-assigned port with isolat
 
 - `src/api/user-flows/` — Tests that replicate frontend user interactions via API calls
 - `src/api/security/` — Tests that verify security controls (CSRF token auth, path traversal, CORS, headers, rate limiting, etc.)
-- `src/browser/` — Reserved for future Playwright browser tests
+- `src/browser/` — Playwright journeys against isolated real server instances
 - `src/helpers/` — Server lifecycle management, typed API client, fixture helpers
