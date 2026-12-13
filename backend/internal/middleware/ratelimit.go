@@ -24,6 +24,7 @@ type RateLimiter struct {
 	rate           rate.Limit
 	burst          int
 	trustedProxies []string
+	wg             sync.WaitGroup
 }
 
 // RateLimiters holds all rate limiter tiers.
@@ -96,8 +97,15 @@ func NewRateLimiter(ctx context.Context, r rate.Limit, b int, trustedProxies []s
 		burst:          b,
 		trustedProxies: trustedProxies,
 	}
+	rl.wg.Add(1)
 	go rl.cleanup(ctx)
 	return rl
+}
+
+func (r *RateLimiters) Wait() {
+	r.Standard.wg.Wait()
+	r.Strict.wg.Wait()
+	r.Web.wg.Wait()
 }
 
 // maxVisitors is the hard cap on the visitor map size to prevent memory exhaustion.
@@ -128,6 +136,7 @@ func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
 }
 
 func (rl *RateLimiter) cleanup(ctx context.Context) {
+	defer rl.wg.Done()
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 

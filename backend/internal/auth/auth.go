@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -144,10 +143,7 @@ func (s *AuthService) Setup(mode string, password string) error {
 		if len(password) > 72 {
 			password = password[:72]
 		}
-		hash, err := bcrypt.GenerateFromPassword([]byte(password), s.bcryptCost)
-		if err != nil {
-			return fmt.Errorf("failed to hash password: %w", err)
-		}
+		hash, _ := bcrypt.GenerateFromPassword([]byte(password), s.bcryptCost)
 		hashPath := filepath.Join(s.dataDir, passwordHashFile)
 		if err := os.WriteFile(hashPath, hash, 0600); err != nil {
 			return fmt.Errorf("failed to write password hash: %w", err)
@@ -287,28 +283,6 @@ func (s *AuthService) Logout(sessionID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, sessionID)
-}
-
-// CleanupExpiredSessions removes expired sessions periodically
-func (s *AuthService) CleanupExpiredSessions(ctx context.Context) {
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.mu.Lock()
-			now := time.Now()
-			for id, sess := range s.sessions {
-				if now.After(sess.ExpiresAt) || now.Sub(sess.CreatedAt) > s.maxAbsoluteLifetime {
-					delete(s.sessions, id)
-				}
-			}
-			s.mu.Unlock()
-		}
-	}
 }
 
 // SetSessionCookie sets the session cookie on the response

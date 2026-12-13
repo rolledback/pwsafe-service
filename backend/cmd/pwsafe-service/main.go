@@ -45,7 +45,6 @@ func main() {
 	log.Printf("Base URL: %s", settings.BaseURL)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	safeService := service.NewSafeService(cfg.DataDirectory, settings.GetMaxSafeFileSize())
 	safeHandler := handlers.NewSafeHandler(safeService)
@@ -55,6 +54,7 @@ func main() {
 
 	// Create OAuth state store
 	oauthStore := oauthstate.NewStore(10 * time.Minute)
+	defer oauthStore.Close()
 
 	// Create provider registry and register factories
 	registry := provider.NewRegistry()
@@ -100,11 +100,12 @@ func main() {
 		log.Printf("WARNING: Auth mode enabled — ensure HTTPS is configured to protect passwords in transit")
 	}
 
-	// Start session cleanup goroutine
-	go authService.CleanupExpiredSessions(ctx)
-
 	// Rate limiters
 	limiters := middleware.NewRateLimiters(ctx, settings.RateLimiter, settings.TrustedProxies)
+	defer func() {
+		cancel()
+		limiters.Wait()
+	}()
 
 	// Generate CSRF token
 	csrfTokenBytes := make([]byte, 32)

@@ -24,13 +24,14 @@ type SyncableSafesService struct {
 	maxSafeFileSize int64
 	provider        provider.SyncableSafesProvider
 
-	syncMutex      sync.RWMutex
-	nextSyncMutex  sync.RWMutex
-	nextSyncAt     time.Time
-	syncInterval   time.Duration
+	syncMutex     sync.RWMutex
+	nextSyncMutex sync.RWMutex
+	nextSyncAt    time.Time
+	syncInterval  time.Duration
 
 	ctx    context.Context
 	cancel context.CancelFunc
+	wg     sync.WaitGroup
 }
 
 // NewSyncableSafesService creates a sync service for a single provider
@@ -54,6 +55,7 @@ func NewSyncableSafesService(
 		ctx:             ctx,
 		cancel:          cancel,
 	}
+	svc.wg.Add(1)
 	go svc.periodicSync()
 	return svc
 }
@@ -61,6 +63,7 @@ func NewSyncableSafesService(
 // Stop gracefully shuts down the sync loop
 func (s *SyncableSafesService) Stop() {
 	s.cancel()
+	s.wg.Wait()
 }
 
 // Provider returns the underlying provider (for auth flow delegation)
@@ -334,6 +337,7 @@ func (s *SyncableSafesService) Disconnect(ctx context.Context) error {
 // ============ PRIVATE HELPER METHODS (all generic) ============
 
 func (s *SyncableSafesService) periodicSync() {
+	defer s.wg.Done()
 	ticker := time.NewTicker(s.syncInterval)
 	defer ticker.Stop()
 

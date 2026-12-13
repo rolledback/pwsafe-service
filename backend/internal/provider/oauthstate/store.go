@@ -18,6 +18,7 @@ type Store struct {
 	entries map[string]*StateEntry
 	ttl     time.Duration
 	done    chan struct{}
+	wg      sync.WaitGroup
 }
 
 // NewStore creates a new Store that evicts entries older than ttl.
@@ -28,6 +29,7 @@ func NewStore(ttl time.Duration) *Store {
 		ttl:     ttl,
 		done:    make(chan struct{}),
 	}
+	s.wg.Add(1)
 	go s.cleanupLoop()
 	return s
 }
@@ -35,6 +37,7 @@ func NewStore(ttl time.Duration) *Store {
 // Close stops the background cleanup goroutine.
 func (s *Store) Close() {
 	close(s.done)
+	s.wg.Wait()
 }
 
 func key(sessionID, providerID string) string {
@@ -64,6 +67,7 @@ func (s *Store) Delete(sessionID, providerID string) {
 }
 
 func (s *Store) cleanupLoop() {
+	defer s.wg.Done()
 	ticker := time.NewTicker(1 * time.Minute)
 	defer ticker.Stop()
 	for {

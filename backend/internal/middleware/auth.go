@@ -12,9 +12,6 @@ func RequireAuth(authService *auth.AuthService, trustedProxies []string, next ht
 	return func(w http.ResponseWriter, r *http.Request) {
 		mode := authService.GetMode()
 		switch mode {
-		case "unset":
-			problem.Write(w, http.StatusServiceUnavailable, problem.TypeServiceNotConfigured, "Service not configured", "Authentication must be configured before this endpoint can be used.")
-			return
 		case "disabled":
 			next(w, r)
 			return
