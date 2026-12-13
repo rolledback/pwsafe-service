@@ -51,9 +51,7 @@ func main() {
 	safeHandler := handlers.NewSafeHandler(safeService)
 
 	// Prime the safe ID cache on startup
-	if _, err := safeService.ListSafes(); err != nil {
-		log.Printf("Warning: failed to prime safe ID cache: %v", err)
-	}
+	safeService.ListSafes()
 
 	// Create OAuth state store
 	oauthStore := oauthstate.NewStore(10 * time.Minute)

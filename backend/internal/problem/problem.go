@@ -12,7 +12,6 @@ const (
 	TypeSafeUnlockFailed       = "urn:pwsafe-service:problem:safe-unlock-failed"
 	TypeSafeNotFound           = "urn:pwsafe-service:problem:safe-not-found"
 	TypeEntryNotFound          = "urn:pwsafe-service:problem:entry-not-found"
-	TypeInvalidSafePath        = "urn:pwsafe-service:problem:invalid-safe-path"
 	TypePayloadTooLarge        = "urn:pwsafe-service:problem:payload-too-large"
 	TypeRateLimitExceeded      = "urn:pwsafe-service:problem:rate-limit-exceeded"
 	TypeServiceNotConfigured   = "urn:pwsafe-service:problem:service-not-configured"

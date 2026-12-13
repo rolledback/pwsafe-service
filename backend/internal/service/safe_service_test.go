@@ -13,10 +13,7 @@ func TestListSafes(t *testing.T) {
 	tmpDir := testutil.SetupTestDataDir(t)
 	service := NewSafeService(tmpDir, 10*1024*1024)
 
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) < 2 {
 		t.Errorf("Expected at least 2 safe files, got %d", len(safes))
@@ -54,10 +51,7 @@ func TestListSafes_NonexistentDirectory(t *testing.T) {
 	service := NewSafeService("/nonexistent/path", 10*1024*1024)
 
 	// ListSafes no longer returns error for missing directories - it just returns empty
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Errorf("Unexpected error: %v", err)
-	}
+	safes := service.ListSafes()
 	if len(safes) != 0 {
 		t.Errorf("Expected 0 safes for nonexistent directory, got %d", len(safes))
 	}
@@ -218,10 +212,7 @@ func TestListSafes_OnlyPsafe3Files(t *testing.T) {
 	os.Mkdir(filepath.Join(staticDir, "subdir"), 0755)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 1 {
 		t.Errorf("Expected 1 safe file, got %d", len(safes))
@@ -254,10 +245,7 @@ func TestListSafes_WithOnedriveSubdir(t *testing.T) {
 	os.WriteFile(filepath.Join(onedriveDir, ".config.json"), []byte{}, 0644)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 3 {
 		t.Errorf("Expected 3 safe files, got %d", len(safes))
@@ -315,10 +303,7 @@ func TestListSafes_NoOnedriveSubdir(t *testing.T) {
 	os.WriteFile(filepath.Join(staticDir, "static.psafe3"), []byte{}, 0644)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 1 {
 		t.Errorf("Expected 1 safe file, got %d", len(safes))
@@ -335,10 +320,7 @@ func TestListSafes_OnedriveDeepNesting(t *testing.T) {
 	os.WriteFile(filepath.Join(deepPath, "bank.psafe3"), []byte{}, 0644)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 1 {
 		t.Errorf("Expected 1 safe file, got %d", len(safes))
@@ -364,10 +346,7 @@ func TestListSafes_SkipsHiddenFilesInRoot(t *testing.T) {
 	os.WriteFile(filepath.Join(staticDir, ".tokens.json"), []byte{}, 0644)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 1 {
 		t.Errorf("Expected 1 safe file (hidden files skipped), got %d", len(safes))
@@ -474,10 +453,7 @@ func TestResolvePath_CacheHit(t *testing.T) {
 	service := NewSafeService(tmpDir, 10*1024*1024)
 
 	// Populate cache via ListSafes
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) == 0 {
 		t.Fatal("Expected at least one safe")
@@ -519,10 +495,7 @@ func TestListSafes_SkipsHiddenDirectories(t *testing.T) {
 	os.WriteFile(filepath.Join(onedriveDir, "visible.psafe3"), []byte{}, 0644)
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	if len(safes) != 1 {
 		t.Errorf("Expected 1 safe file (hidden directory skipped), got %d", len(safes))
@@ -568,10 +541,7 @@ func TestScanDirectory_SkipsSymlinks(t *testing.T) {
 	}
 
 	service := NewSafeService(tmpDir, 10*1024*1024)
-	safes, err := service.ListSafes()
-	if err != nil {
-		t.Fatalf("ListSafes failed: %v", err)
-	}
+	safes := service.ListSafes()
 
 	// Should only find real.psafe3 and real2.psafe3, not linked.psafe3 or evil.psafe3
 	for _, safe := range safes {

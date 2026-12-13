@@ -63,26 +63,22 @@ func (s *SafeService) ResolvePath(id string) (SafeRef, error) {
 }
 
 // RefreshCache rebuilds the ID cache by listing all safes
-func (s *SafeService) RefreshCache() error {
-	_, err := s.ListSafes()
-	return err
+func (s *SafeService) RefreshCache() {
+	s.ListSafes()
 }
 
-func (s *SafeService) ListSafes() ([]models.SafeFile, error) {
+func (s *SafeService) ListSafes() []models.SafeFile {
 	safes := []models.SafeFile{}
 
 	// Scan static safes directory (data/static/) - non-recursive
 	staticDir := filepath.Join(s.dataDir, "static")
-	staticSafes, err := s.scanDirectory(staticDir, "static", false)
-	if err == nil {
-		safes = append(safes, staticSafes...)
-	}
+	safes = append(safes, s.scanDirectory(staticDir, "static", false)...)
 
 	// Scan all subdirectories as potential provider directories
 	// Each subdirectory (except "static") is treated as a provider (e.g., "onedrive", "gdrive")
 	entries, err := os.ReadDir(s.dataDir)
 	if err != nil {
-		return safes, nil // Return what we have if we can't read subdirs
+		return safes
 	}
 
 	for _, entry := range entries {
@@ -96,10 +92,7 @@ func (s *SafeService) ListSafes() ([]models.SafeFile, error) {
 		}
 
 		providerDir := filepath.Join(s.dataDir, providerID)
-		providerSafes, err := s.scanDirectory(providerDir, providerID, true)
-		if err == nil {
-			safes = append(safes, providerSafes...)
-		}
+		safes = append(safes, s.scanDirectory(providerDir, providerID, true)...)
 	}
 
 	// Rebuild the ID cache
@@ -122,16 +115,16 @@ func (s *SafeService) ListSafes() ([]models.SafeFile, error) {
 	}
 	s.cacheMutex.Unlock()
 
-	return safes, nil
+	return safes
 }
 
-func (s *SafeService) scanDirectory(dir, source string, recursive bool) ([]models.SafeFile, error) {
+func (s *SafeService) scanDirectory(dir, source string, recursive bool) []models.SafeFile {
 	safes := []models.SafeFile{}
 
 	if recursive {
-		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
-				return err
+				return nil
 			}
 
 			// Skip hidden files and directories
@@ -144,9 +137,6 @@ func (s *SafeService) scanDirectory(dir, source string, recursive bool) ([]model
 
 			// Skip symlinks to prevent symlink path traversal
 			if d.Type()&os.ModeSymlink != 0 {
-				if d.IsDir() {
-					return filepath.SkipDir
-				}
 				return nil
 			}
 
@@ -176,13 +166,10 @@ func (s *SafeService) scanDirectory(dir, source string, recursive bool) ([]model
 
 			return nil
 		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan directory: %w", err)
-		}
 	} else {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return nil, fmt.Errorf("failed to read directory: %w", err)
+			return safes
 		}
 
 		for _, entry := range entries {
@@ -222,19 +209,24 @@ func (s *SafeService) scanDirectory(dir, source string, recursive bool) ([]model
 		}
 	}
 
-	return safes, nil
+	return safes
 }
 
 // ValidateSafePath validates that the given path is within the data directory
 // and returns the absolute filesystem path if valid.
 func (s *SafeService) ValidateSafePath(safePath string) (string, error) {
+	absPath, _, err := s.validateSafePath(safePath)
+	return absPath, err
+}
+
+func (s *SafeService) validateSafePath(safePath string) (string, os.FileInfo, error) {
 	// safePath should be like "/data/static/file.psafe3" or "/data/onedrive/file.psafe3"
 	// Convert to filesystem path relative to dataDir
 
 	// Remove leading slash and "data/" prefix
 	cleanPath := strings.TrimPrefix(safePath, "/")
 	if !strings.HasPrefix(cleanPath, "data/") {
-		return "", fmt.Errorf("%w: must be within data directory", ErrInvalidSafePath)
+		return "", nil, fmt.Errorf("%w: must be within data directory", ErrInvalidSafePath)
 	}
 	relativePath := strings.TrimPrefix(cleanPath, "data/")
 
@@ -243,25 +235,23 @@ func (s *SafeService) ValidateSafePath(safePath string) (string, error) {
 
 	absPath, err := validatePathWithinBase(absPath, s.dataDir)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrInvalidSafePath, err)
+		return "", nil, fmt.Errorf("%w: %v", ErrInvalidSafePath, err)
 	}
 
-	// Check file exists
-	if _, err := os.Stat(absPath); os.IsNotExist(err) {
-		return "", fmt.Errorf("%w: %s", ErrSafeNotFound, safePath)
+	info, err := os.Stat(absPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil, fmt.Errorf("%w: %s", ErrSafeNotFound, safePath)
+		}
+		return "", nil, err
 	}
 
-	return absPath, nil
+	return absPath, info, nil
 }
 
 // openSafe validates the safe path and opens the safe file with the given password
 func (s *SafeService) openSafe(safePath, password string) (*pwsafe.V3, error) {
-	absPath, err := s.ValidateSafePath(safePath)
-	if err != nil {
-		return nil, err
-	}
-
-	info, err := os.Stat(absPath)
+	absPath, info, err := s.validateSafePath(safePath)
 	if err != nil {
 		return nil, err
 	}

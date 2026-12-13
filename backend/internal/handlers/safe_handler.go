@@ -23,14 +23,7 @@ func NewSafeHandler(safeService *service.SafeService) *SafeHandler {
 }
 
 func (h *SafeHandler) ListSafes(w http.ResponseWriter, r *http.Request) {
-	safes, err := h.safeService.ListSafes()
-	if err != nil {
-		log.Printf("Error listing safes: %v", err)
-		problem.WriteStatus(w, http.StatusInternalServerError, "Failed to list safes.")
-		return
-	}
-
-	h.respondJSON(w, safes, http.StatusOK)
+	h.respondJSON(w, h.safeService.ListSafes(), http.StatusOK)
 }
 
 func (h *SafeHandler) UnlockSafe(w http.ResponseWriter, r *http.Request) {
@@ -110,10 +103,6 @@ func (h *SafeHandler) respondJSON(w http.ResponseWriter, data interface{}, statu
 // Returns nil and false if an error occurred (error response already written).
 func (h *SafeHandler) resolveSafeFromURL(w http.ResponseWriter, r *http.Request, suffix string) (service.SafeRef, bool) {
 	id := extractSafeID(r.URL.Path, "/api/safes/", suffix)
-	if id == "" {
-		problem.WriteStatus(w, http.StatusBadRequest, "A valid safe identifier is required.")
-		return service.SafeRef{}, false
-	}
 
 	ref, err := h.safeService.ResolvePath(id)
 	if err != nil {
@@ -133,8 +122,6 @@ func (h *SafeHandler) handleSafeError(w http.ResponseWriter, err error, context 
 		problem.Write(w, http.StatusNotFound, problem.TypeSafeNotFound, "Safe not found", "The requested safe does not exist.")
 	case errors.Is(err, service.ErrEntryNotFound):
 		problem.Write(w, http.StatusNotFound, problem.TypeEntryNotFound, "Entry not found", "The requested safe entry does not exist.")
-	case errors.Is(err, service.ErrInvalidSafePath):
-		problem.Write(w, http.StatusBadRequest, problem.TypeInvalidSafePath, "Invalid safe path", "The safe path is invalid.")
 	case errors.Is(err, service.ErrSafeTooLarge):
 		problem.Write(w, http.StatusRequestEntityTooLarge, problem.TypePayloadTooLarge, "Safe file too large", "The safe exceeds the configured maximum file size.")
 	case errors.Is(err, service.ErrSafeUnlock):

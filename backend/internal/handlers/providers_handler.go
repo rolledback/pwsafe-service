@@ -271,9 +271,7 @@ func (h *ProvidersHandler) sync(w http.ResponseWriter, r *http.Request, svc *ser
 	}
 
 	// Refresh the safe ID cache after sync
-	if err := h.safeService.RefreshCache(); err != nil {
-		log.Printf("Warning: failed to refresh safe ID cache after sync: %v", err)
-	}
+	h.safeService.RefreshCache()
 
 	h.respondJSON(w, map[string]interface{}{"results": results}, http.StatusOK)
 }

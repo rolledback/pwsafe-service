@@ -152,9 +152,7 @@ func (h *StaticProviderHandler) uploadFile(w http.ResponseWriter, r *http.Reques
 	log.Printf("Uploaded static safe: %s", filename)
 
 	// Refresh cache so new safe gets an ID
-	if err := h.safeService.RefreshCache(); err != nil {
-		log.Printf("Warning: failed to refresh safe ID cache after upload: %v", err)
-	}
+	h.safeService.RefreshCache()
 
 	h.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -163,11 +161,6 @@ func (h *StaticProviderHandler) uploadFile(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *StaticProviderHandler) deleteFile(w http.ResponseWriter, r *http.Request, safeID string) {
-	if safeID == "" {
-		h.respondError(w, "Safe ID required", http.StatusBadRequest)
-		return
-	}
-
 	// Resolve ID to path
 	ref, err := h.safeService.ResolvePath(safeID)
 	if err != nil {
@@ -198,9 +191,7 @@ func (h *StaticProviderHandler) deleteFile(w http.ResponseWriter, r *http.Reques
 	log.Printf("Deleted static safe: %s (id: %s)", ref.Path, safeID)
 
 	// Refresh cache to remove deleted safe
-	if err := h.safeService.RefreshCache(); err != nil {
-		log.Printf("Warning: failed to refresh safe ID cache after delete: %v", err)
-	}
+	h.safeService.RefreshCache()
 
 	h.respondJSON(w, map[string]bool{"success": true}, http.StatusOK)
 }
