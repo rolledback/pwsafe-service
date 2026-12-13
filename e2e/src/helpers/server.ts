@@ -1,5 +1,5 @@
 import { spawn, ChildProcess } from "node:child_process";
-import { mkdtemp, cp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, cp, mkdir, writeFile, rm, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
@@ -21,8 +21,15 @@ export interface ServerOptions {
   authMode?: "disabled" | "enabled";
   password?: string;
   sessionTimeout?: string; // e.g., "2s", "3m"
+  bcryptCost?: number;
   maxSessions?: number;
   maxSessionLifetime?: string;
+  mockProvider?: Record<string, unknown>;
+  settingsContent?: string | null;
+  omitStaticIndex?: boolean;
+  staticDirectoryCreationFailure?: boolean;
+  omitEnvironment?: boolean;
+  workingDirectory?: string;
   skipAuthSetup?: boolean; // skip auto-setup (for auth-setup tests)
   trustedProxies?: string[]; // IPs allowed to set proxy headers
   relativePaths?: boolean; // pass config, data, and static directories relative to backend/
@@ -35,17 +42,21 @@ export interface ServerOptions {
 
 export class ServerInstance {
   private process: ChildProcess | null = null;
+  private stderr: string = "";
   private tempDir: string = "";
   private options: ServerOptions;
 
   public baseUrl: string = "";
   public csrfToken: string = "";
-  public port: number = 0;
   public configDir: string = "";
   public dataDir: string = "";
 
   constructor(options: ServerOptions = {}) {
     this.options = options;
+  }
+
+  getLogs(): string {
+    return this.stderr;
   }
 
   async start(): Promise<void> {
@@ -63,9 +74,16 @@ export class ServerInstance {
 
     // Copy test fixtures into data/static/
     await cp(TESTDATA_DIR, staticDataDir, { recursive: true });
+    if (this.options.staticDirectoryCreationFailure) {
+      await rm(staticDataDir, { recursive: true });
+      await chmod(dataDir, 0o500);
+    }
 
     // Copy built frontend
     await cp(FRONTEND_DIST, staticDir, { recursive: true });
+    if (this.options.omitStaticIndex) {
+      await rm(join(staticDir, "index.html"));
+    }
 
     const binaryPath = join(BACKEND_DIR, BINARY_NAME);
     const envConfigDir = this.options.relativePaths ? relative(BACKEND_DIR, configDir) : configDir;
@@ -74,14 +92,13 @@ export class ServerInstance {
 
     // Find a free port before starting so we can set baseUrl in settings
     const port = await this.findFreePort();
-    this.port = port;
     this.baseUrl = `http://127.0.0.1:${port}`;
 
     // Write settings.json with mock provider enabled and correct base URL
     const settings: Record<string, unknown> = {
       baseUrl: this.baseUrl,
       providers: {
-        mock: {},
+        mock: this.options.mockProvider ?? {},
       },
     };
     if (this.options.syncInterval) {
@@ -96,6 +113,9 @@ export class ServerInstance {
     const auth: Record<string, string | number> = {};
     if (this.options.sessionTimeout) {
       auth.sessionTimeout = this.options.sessionTimeout;
+    }
+    if (this.options.bcryptCost) {
+      auth.bcryptCost = this.options.bcryptCost;
     }
     if (this.options.maxSessions) {
       auth.maxSessions = this.options.maxSessions;
@@ -115,18 +135,34 @@ export class ServerInstance {
     if (this.options.trustedProxies) {
       settings.trustedProxies = this.options.trustedProxies;
     }
-    await writeFile(join(configDir, "settings.json"), JSON.stringify(settings, null, 2));
+    if (this.options.settingsContent !== null) {
+      await writeFile(join(configDir, "settings.json"), this.options.settingsContent ?? JSON.stringify(settings, null, 2));
+    }
+
+    this.stderr = "";
+    const serverEnv = this.options.omitEnvironment
+      ? { ...process.env }
+      : {
+          ...process.env,
+          PWSAFE_CONFIG_DIR: envConfigDir,
+          PWSAFE_DATA_DIR: envDataDir,
+          PWSAFE_STATIC_DIR: envStaticDir,
+          PWSAFE_PORT: String(port),
+        };
+    if (this.options.omitEnvironment) {
+      delete serverEnv.PWSAFE_CONFIG_DIR;
+      delete serverEnv.PWSAFE_DATA_DIR;
+      delete serverEnv.PWSAFE_STATIC_DIR;
+      delete serverEnv.PWSAFE_PORT;
+    }
 
     this.process = spawn(binaryPath, [], {
-      cwd: BACKEND_DIR,
-      env: {
-        ...process.env,
-        PWSAFE_CONFIG_DIR: envConfigDir,
-        PWSAFE_DATA_DIR: envDataDir,
-        PWSAFE_STATIC_DIR: envStaticDir,
-        PWSAFE_PORT: String(port),
-      },
+      cwd: this.options.workingDirectory ?? BACKEND_DIR,
+      env: serverEnv,
       stdio: ["ignore", "pipe", "pipe"],
+    });
+    this.process.stderr?.on("data", (chunk) => {
+      this.stderr += chunk.toString();
     });
 
     // Wait for server to be ready
@@ -151,25 +187,46 @@ export class ServerInstance {
     }
   }
 
+  async startExpectFailure(expected: string): Promise<void> {
+    try {
+      await this.start();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes(expected)) {
+        throw new Error(`Expected startup failure containing ${JSON.stringify(expected)}, got: ${message}`);
+      }
+      await this.stop();
+      return;
+    }
+
+    await this.stop();
+    throw new Error(`Expected startup failure containing ${JSON.stringify(expected)}, but the server started`);
+  }
+
   async stop(): Promise<void> {
     if (this.process) {
-      // Send SIGTERM for graceful shutdown (flushes coverage data)
-      this.process.kill("SIGTERM");
-      // Wait briefly for process to exit
-      await new Promise<void>((resolve) => {
-        const timeout = setTimeout(() => {
-          this.process?.kill("SIGKILL");
-          resolve();
-        }, 3000);
-        this.process!.on("exit", () => {
-          clearTimeout(timeout);
-          resolve();
+      if (this.process.exitCode === null) {
+        // Send SIGTERM for graceful shutdown (flushes coverage data)
+        this.process.kill("SIGTERM");
+        // Wait briefly for process to exit
+        await new Promise<void>((resolve) => {
+          const timeout = setTimeout(() => {
+            this.process?.kill("SIGKILL");
+            resolve();
+          }, 3000);
+          this.process!.on("exit", () => {
+            clearTimeout(timeout);
+            resolve();
+          });
         });
-      });
+      }
       this.process = null;
     }
     if (this.tempDir) {
       try {
+        if (this.options.staticDirectoryCreationFailure) {
+          await chmod(this.dataDir, 0o700);
+        }
         await rm(this.tempDir, { recursive: true, force: true });
       } catch {
         // Best effort cleanup
@@ -198,8 +255,13 @@ export class ServerInstance {
     const interval = 100;
 
     while (Date.now() - start < timeoutMs) {
+      if (this.process?.exitCode !== null) {
+        throw new Error(this.stderr.trim() || `Server exited with code ${this.process?.exitCode}`);
+      }
       try {
-        const resp = await fetch(`${this.baseUrl}/api/health`);
+        const resp = await fetch(`${this.baseUrl}/api/health`, {
+          signal: AbortSignal.timeout(250),
+        });
         if (resp.ok) return;
       } catch {
         // Server not ready yet
