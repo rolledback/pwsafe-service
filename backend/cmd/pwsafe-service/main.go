@@ -62,10 +62,7 @@ func main() {
 	registry.Register("mock", mock.Factory)
 
 	// Discover providers from settings
-	providers, err := registry.Discover(settings, cfg.DataDirectory, oauthStore)
-	if err != nil {
-		log.Fatalf("Failed to discover providers: %v", err)
-	}
+	providers := registry.Discover(settings, cfg.DataDirectory, oauthStore)
 
 	// Parse sync interval from settings
 	var syncInterval time.Duration

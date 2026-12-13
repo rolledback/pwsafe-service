@@ -217,16 +217,7 @@ func (h *ProvidersHandler) handleFiles(w http.ResponseWriter, r *http.Request, s
 }
 
 func (h *ProvidersHandler) listFiles(w http.ResponseWriter, r *http.Request, svc *service.SyncableSafesService) {
-	providerID := svc.Provider().ID()
-
-	files, err := svc.ListFiles(r.Context())
-	if err != nil {
-		log.Printf("Error listing %s files: %v", providerID, err)
-		h.respondError(w, "Failed to list files", http.StatusInternalServerError)
-		return
-	}
-
-	h.respondJSON(w, map[string]interface{}{"files": files}, http.StatusOK)
+	h.respondJSON(w, map[string]interface{}{"files": svc.ListFiles(r.Context())}, http.StatusOK)
 }
 
 func (h *ProvidersHandler) saveFiles(w http.ResponseWriter, r *http.Request, svc *service.SyncableSafesService) {

@@ -26,12 +26,12 @@ func (r *Registry) Register(providerID string, factory ProviderFactory) {
 
 // Discover creates providers based on the settings.json providers map.
 // Returns map of providerID -> SyncableSafesProvider for successfully created providers.
-func (r *Registry) Discover(settings *config.Settings, dataDir string, oauthStore *oauthstate.Store) (map[string]SyncableSafesProvider, error) {
+func (r *Registry) Discover(settings *config.Settings, dataDir string, oauthStore *oauthstate.Store) map[string]SyncableSafesProvider {
 	providers := make(map[string]SyncableSafesProvider)
 
 	if settings.Providers == nil {
 		log.Printf("No providers configured in settings.json")
-		return providers, nil
+		return providers
 	}
 
 	for providerID, providerConfig := range settings.Providers {
@@ -53,5 +53,5 @@ func (r *Registry) Discover(settings *config.Settings, dataDir string, oauthStor
 		log.Printf("Discovered provider: %s", providerID)
 	}
 
-	return providers, nil
+	return providers
 }

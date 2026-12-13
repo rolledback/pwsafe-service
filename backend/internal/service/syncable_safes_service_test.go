@@ -131,10 +131,7 @@ func TestListFiles_MergesWithSavedSelections(t *testing.T) {
 	}
 
 	// List should merge
-	files, err := svc.ListFiles(ctx)
-	if err != nil {
-		t.Fatalf("ListFiles failed: %v", err)
-	}
+	files := svc.ListFiles(ctx)
 
 	if len(files) != 2 {
 		t.Fatalf("Expected 2 files, got %d", len(files))
@@ -191,10 +188,7 @@ func TestListFiles_MigratesIDWhenFileReplacedAtSamePath(t *testing.T) {
 		{ID: "new-id", Name: "pwsafe.psafe3", Path: "/Documents/Password Safes", Size: 95464},
 	})
 
-	files, err := svc.ListFiles(ctx)
-	if err != nil {
-		t.Fatalf("ListFiles failed: %v", err)
-	}
+	files := svc.ListFiles(ctx)
 	if len(files) != 1 {
 		t.Fatalf("expected 1 file, got %d", len(files))
 	}
@@ -453,4 +447,3 @@ func TestSync_ReturnsLastModified(t *testing.T) {
 		t.Error("Expected LastModified to be populated")
 	}
 }
-

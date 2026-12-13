@@ -24,13 +24,17 @@ type mockProvider struct {
 	baseURL     string
 }
 
-func (m *mockProvider) ID() string                                              { return m.id }
-func (m *mockProvider) DisplayName() string                                     { return m.displayName }
-func (m *mockProvider) Icon() string                                            { return "" }
-func (m *mockProvider) BrandColor() string                                      { return "" }
-func (m *mockProvider) GetAuthURL(ctx context.Context, sessionID string) (string, error)          { return "", nil }
-func (m *mockProvider) HandleCallback(ctx context.Context, code string, state string, sessionID string) error   { return nil }
-func (m *mockProvider) Disconnect(ctx context.Context) error                    { return nil }
+func (m *mockProvider) ID() string          { return m.id }
+func (m *mockProvider) DisplayName() string { return m.displayName }
+func (m *mockProvider) Icon() string        { return "" }
+func (m *mockProvider) BrandColor() string  { return "" }
+func (m *mockProvider) GetAuthURL(ctx context.Context, sessionID string) (string, error) {
+	return "", nil
+}
+func (m *mockProvider) HandleCallback(ctx context.Context, code string, state string, sessionID string) error {
+	return nil
+}
+func (m *mockProvider) Disconnect(ctx context.Context) error { return nil }
 func (m *mockProvider) GetConnectionStatus(ctx context.Context, attemptRefresh bool) (*ConnectionStatus, error) {
 	return &ConnectionStatus{}, nil
 }
@@ -52,10 +56,7 @@ func TestRegistry_Discover_ValidSettings(t *testing.T) {
 	registry := NewRegistry()
 	registry.Register("testprovider", mockFactory)
 
-	providers, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover failed: %v", err)
-	}
+	providers := registry.Discover(settings, tmpDir, nil)
 
 	if len(providers) != 1 {
 		t.Fatalf("Expected 1 provider, got %d", len(providers))
@@ -77,10 +78,7 @@ func TestRegistry_Discover_NoProviders(t *testing.T) {
 	registry := NewRegistry()
 	registry.Register("testprovider", mockFactory)
 
-	providers, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover should not fail: %v", err)
-	}
+	providers := registry.Discover(settings, tmpDir, nil)
 
 	if len(providers) != 0 {
 		t.Errorf("Expected 0 providers (no providers configured), got %d", len(providers))
@@ -105,10 +103,7 @@ func TestRegistry_Discover_FactoryError(t *testing.T) {
 	registry := NewRegistry()
 	registry.Register("testprovider", failingFactory)
 
-	providers, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover should not fail on factory error: %v", err)
-	}
+	providers := registry.Discover(settings, tmpDir, nil)
 
 	if len(providers) != 0 {
 		t.Errorf("Expected 0 providers (skipped due to factory error), got %d", len(providers))
@@ -128,10 +123,7 @@ func TestRegistry_Discover_UnknownProvider(t *testing.T) {
 	registry := NewRegistry()
 	// Don't register unknownprovider
 
-	providers, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover should not fail: %v", err)
-	}
+	providers := registry.Discover(settings, tmpDir, nil)
 
 	if len(providers) != 0 {
 		t.Errorf("Expected 0 providers (unknown provider ignored), got %d", len(providers))
@@ -153,10 +145,7 @@ func TestRegistry_Discover_MultipleProviders(t *testing.T) {
 	registry.Register("provider1", mockFactory)
 	registry.Register("provider2", mockFactory)
 
-	providers, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover failed: %v", err)
-	}
+	providers := registry.Discover(settings, tmpDir, nil)
 
 	if len(providers) != 2 {
 		t.Fatalf("Expected 2 providers, got %d", len(providers))
@@ -184,10 +173,7 @@ func TestRegistry_Discover_BaseURLPassedToFactory(t *testing.T) {
 	registry := NewRegistry()
 	registry.Register("testprovider", capturingFactory)
 
-	_, err := registry.Discover(settings, tmpDir, nil)
-	if err != nil {
-		t.Fatalf("Discover failed: %v", err)
-	}
+	registry.Discover(settings, tmpDir, nil)
 
 	if capturedBaseURL != expectedBaseURL {
 		t.Errorf("Expected baseURL %q, got %q", expectedBaseURL, capturedBaseURL)

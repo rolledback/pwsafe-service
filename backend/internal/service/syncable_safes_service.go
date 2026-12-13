@@ -118,7 +118,7 @@ func (s *SyncableSafesService) GetProviderStatus(ctx context.Context) (*Provider
 // ListFiles returns remote files merged with saved selection state. Files whose
 // id changed since last save (matched by path+name) carry their selection
 // forward instead of appearing unselected.
-func (s *SyncableSafesService) ListFiles(ctx context.Context) ([]SelectedFile, error) {
+func (s *SyncableSafesService) ListFiles(ctx context.Context) []SelectedFile {
 	// Load saved config
 	config := s.loadConfigOrEmpty("ListFiles")
 	savedByID := make(map[string]SelectedFile, len(config.Files))
@@ -133,7 +133,7 @@ func (s *SyncableSafesService) ListFiles(ctx context.Context) ([]SelectedFile, e
 	if err != nil {
 		// Return cached files if remote unavailable
 		log.Printf("%s: ListFiles: remote fetch failed, returning %d cached file(s): %v", s.logID(ctx), len(config.Files), err)
-		return config.Files, nil
+		return config.Files
 	}
 
 	// Merge: remote files + saved selection state, falling back to path+name
@@ -196,7 +196,7 @@ func (s *SyncableSafesService) ListFiles(ctx context.Context) ([]SelectedFile, e
 		}
 	}
 
-	return result, nil
+	return result
 }
 
 // SaveFiles persists file selection state after validating paths
@@ -410,10 +410,7 @@ func (s *SyncableSafesService) saveConfig(config *SyncConfig) error {
 	if err := os.MkdirAll(s.providerDir(), 0700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return err
-	}
+	data, _ := json.MarshalIndent(config, "", "  ")
 	return os.WriteFile(s.configPath(), data, 0600)
 }
 
