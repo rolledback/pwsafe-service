@@ -72,7 +72,17 @@ function TreeView() {
     const state = location.state as LocationState | null;
 
     if (!state || !state.structure || !state.password || state.id !== urlId) {
-      navigate("/");
+      if (urlId) {
+        navigate(`/unlock/${urlId}`, {
+          replace: true,
+          state: {
+            safeName: state?.safeName,
+            reason: "locked",
+          },
+        });
+      } else {
+        navigate("/", { replace: true });
+      }
       return;
     }
 

@@ -4,6 +4,7 @@ import { api } from "../api/client";
 
 type LocationState = {
   safeName?: string;
+  reason?: "locked";
 };
 
 function UnlockSafe() {
@@ -17,6 +18,7 @@ function UnlockSafe() {
   // Get display name from navigation state, or fall back to ID
   const state = location.state as LocationState | null;
   const displayName = state?.safeName || id || "Safe";
+  const wasRelocked = state?.reason === "locked";
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -57,7 +59,11 @@ function UnlockSafe() {
         <div className="safe-title">{displayName}</div>
         <div className="safe-subtitle">Enter your master password to unlock this safe</div>
 
-        {error && <div className="error-message">{error}</div>}
+        {error ? (
+          <div className="error-message">{error}</div>
+        ) : (
+          wasRelocked && <div className="error-message">Safe locked; unlock again.</div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
