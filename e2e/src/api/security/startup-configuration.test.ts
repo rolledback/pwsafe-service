@@ -20,49 +20,6 @@ describe("Default settings startup", () => {
           settingsContent: testCase.settingsContent,
           skipAuthSetup: true,
         });
-
-        describe("Unsupported authentication mode", () => {
-          let server: ServerInstance;
-          let api: ApiClient;
-
-          beforeAll(async () => {
-            server = new ServerInstance({
-              settingsContent: JSON.stringify({ auth: { mode: "unsupported" } }),
-              skipAuthSetup: true,
-            });
-
-            describe("Preconfigured enabled authentication", () => {
-              let server: ServerInstance;
-
-              beforeAll(async () => {
-                server = new ServerInstance({
-                  settingsContent: JSON.stringify({ auth: { mode: "enabled" } }),
-                  skipAuthSetup: true,
-                });
-                await server.start();
-              });
-
-              afterAll(async () => {
-                await server.stop();
-              });
-
-              it("logs the HTTPS warning at startup", () => {
-                expect(server.getLogs()).toContain("ensure HTTPS is configured");
-              });
-            });
-            await server.start();
-            api = new ApiClient(server.baseUrl, server.csrfToken);
-          });
-
-          afterAll(async () => {
-            await server.stop();
-          });
-
-          it("treats protected endpoints as unavailable", async () => {
-            const response = await api.raw("GET", "/api/safes");
-            expect(response.status).toBe(503);
-          });
-        });
         await server.start();
         api = new ApiClient(server.baseUrl, server.csrfToken);
       });
@@ -77,6 +34,49 @@ describe("Default settings startup", () => {
       });
     });
   }
+});
+
+describe("Unsupported authentication mode", () => {
+  let server: ServerInstance;
+  let api: ApiClient;
+
+  beforeAll(async () => {
+    server = new ServerInstance({
+      settingsContent: JSON.stringify({ auth: { mode: "unsupported" } }),
+      skipAuthSetup: true,
+    });
+    await server.start();
+    api = new ApiClient(server.baseUrl, server.csrfToken);
+  });
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  it("treats protected endpoints as unavailable", async () => {
+    const response = await api.raw("GET", "/api/safes");
+    expect(response.status).toBe(503);
+  });
+});
+
+describe("Preconfigured enabled authentication", () => {
+  let server: ServerInstance;
+
+  beforeAll(async () => {
+    server = new ServerInstance({
+      settingsContent: JSON.stringify({ auth: { mode: "enabled" } }),
+      skipAuthSetup: true,
+    });
+    await server.start();
+  });
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  it("logs the HTTPS warning at startup", () => {
+    expect(server.getLogs()).toContain("ensure HTTPS is configured");
+  });
 });
 
 describe("Invalid startup configuration", () => {
@@ -130,49 +130,6 @@ describe.runIf(process.platform !== "win32")("Static directory startup failure",
     api = new ApiClient(server.baseUrl, server.csrfToken);
   });
 
-  describe("Mock provider startup failures", () => {
-    it("skips the mock provider when testdata is missing", async () => {
-      const workingDirectory = await mkdtemp(join(tmpdir(), "pwsafe-mock-cwd-"));
-      const server = new ServerInstance({
-        workingDirectory,
-        skipAuthSetup: true,
-        authMode: "disabled",
-      });
-      try {
-        await server.start();
-        const api = new ApiClient(server.baseUrl, server.csrfToken);
-        expect(await api.listProviders()).toEqual({ providers: [] });
-      } finally {
-        await server.stop();
-        await rm(workingDirectory, { recursive: true, force: true });
-      }
-    });
-
-    it.runIf(process.platform !== "win32")("skips the mock provider when a fixture cannot be read", async () => {
-      const workingDirectory = await mkdtemp(join(tmpdir(), "pwsafe-mock-cwd-"));
-      const testdata = join(workingDirectory, "testdata");
-      await mkdir(testdata);
-      const fixture = join(testdata, "unreadable.psafe3");
-      await writeFile(fixture, "safe");
-      await chmod(fixture, 0o000);
-
-      const server = new ServerInstance({
-        workingDirectory,
-        skipAuthSetup: true,
-        authMode: "disabled",
-      });
-      try {
-        await server.start();
-        const api = new ApiClient(server.baseUrl, server.csrfToken);
-        expect(await api.listProviders()).toEqual({ providers: [] });
-      } finally {
-        await chmod(fixture, 0o600);
-        await server.stop();
-        await rm(workingDirectory, { recursive: true, force: true });
-      }
-    });
-  });
-
   afterAll(async () => {
     await server.stop();
   });
@@ -186,5 +143,48 @@ describe.runIf(process.platform !== "win32")("Static directory startup failure",
       status: 500,
       detail: "Failed to save file",
     });
+  });
+});
+
+describe("Mock provider startup failures", () => {
+  it("skips the mock provider when testdata is missing", async () => {
+    const workingDirectory = await mkdtemp(join(tmpdir(), "pwsafe-mock-cwd-"));
+    const server = new ServerInstance({
+      workingDirectory,
+      skipAuthSetup: true,
+      authMode: "disabled",
+    });
+    try {
+      await server.start();
+      const api = new ApiClient(server.baseUrl, server.csrfToken);
+      expect(await api.listProviders()).toEqual({ providers: [] });
+    } finally {
+      await server.stop();
+      await rm(workingDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform !== "win32")("skips the mock provider when a fixture cannot be read", async () => {
+    const workingDirectory = await mkdtemp(join(tmpdir(), "pwsafe-mock-cwd-"));
+    const testdata = join(workingDirectory, "testdata");
+    await mkdir(testdata);
+    const fixture = join(testdata, "unreadable.psafe3");
+    await writeFile(fixture, "safe");
+    await chmod(fixture, 0o000);
+
+    const server = new ServerInstance({
+      workingDirectory,
+      skipAuthSetup: true,
+      authMode: "disabled",
+    });
+    try {
+      await server.start();
+      const api = new ApiClient(server.baseUrl, server.csrfToken);
+      expect(await api.listProviders()).toEqual({ providers: [] });
+    } finally {
+      await chmod(fixture, 0o600);
+      await server.stop();
+      await rm(workingDirectory, { recursive: true, force: true });
+    }
   });
 });
