@@ -11,6 +11,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: #f5f5f5;
+  color: #333;
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
 
 #root {
@@ -651,6 +655,50 @@ button.primary:hover {
   display: block;
 }
 
+.theme-toggle {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #8a6d1d;
+}
+
+.theme-toggle:hover {
+  background: #f0f0f0;
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid #4a90e2;
+  outline-offset: 2px;
+}
+
+.theme-toggle svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.theme-toggle-sun {
+  fill: #f6c344;
+}
+
+.theme-toggle-rays {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.theme-toggle-moon {
+  fill: #c7c7c7;
+}
+
 /* Add Safes Banner */
 .add-banner {
   background: white;
@@ -1120,4 +1168,148 @@ button.primary:hover {
   margin-bottom: 16px;
   font-size: 14px;
   color: #c62828;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background: #121212;
+  color: #e8e8e8;
+}
+
+html[data-theme="dark"] .safe-row,
+html[data-theme="dark"] .item-row,
+html[data-theme="dark"] .unlock-card,
+html[data-theme="dark"] .tree-card,
+html[data-theme="dark"] .filter-pill,
+html[data-theme="dark"] .filter-input,
+html[data-theme="dark"] .app-footer,
+html[data-theme="dark"] .add-banner,
+html[data-theme="dark"] .placeholder-content,
+html[data-theme="dark"] .connect-card,
+html[data-theme="dark"] .account-card,
+html[data-theme="dark"] .disconnect-btn,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .upload-card {
+  background: #1e1e1e;
+}
+
+html[data-theme="dark"] .browse-container h1,
+html[data-theme="dark"] .safe-name,
+html[data-theme="dark"] .item-row .item-name,
+html[data-theme="dark"] .safe-title,
+html[data-theme="dark"] label,
+html[data-theme="dark"] .info-value,
+html[data-theme="dark"] .header .safe-name,
+html[data-theme="dark"] .filter-input,
+html[data-theme="dark"] .item-name,
+html[data-theme="dark"] .page-header h1,
+html[data-theme="dark"] .placeholder-content h2,
+html[data-theme="dark"] .connect-title,
+html[data-theme="dark"] .account-details .account-name,
+html[data-theme="dark"] .file-name {
+  color: #f0f0f0;
+}
+
+html[data-theme="dark"] .safe-meta,
+html[data-theme="dark"] .item-meta,
+html[data-theme="dark"] .safe-subtitle,
+html[data-theme="dark"] .info-label,
+html[data-theme="dark"] .loading,
+html[data-theme="dark"] .empty-message,
+html[data-theme="dark"] .add-banner-text,
+html[data-theme="dark"] .placeholder-content p,
+html[data-theme="dark"] .connect-desc,
+html[data-theme="dark"] .account-details .account-email,
+html[data-theme="dark"] .card-title,
+html[data-theme="dark"] .card-meta,
+html[data-theme="dark"] .file-meta,
+html[data-theme="dark"] .upload-hint {
+  color: #aaa;
+}
+
+html[data-theme="dark"] .safe-icon,
+html[data-theme="dark"] .item-row .item-icon,
+html[data-theme="dark"] .header .safe-icon,
+html[data-theme="dark"] .file-icon,
+html[data-theme="dark"] button.secondary {
+  background: #333;
+  color: #ddd;
+}
+
+html[data-theme="dark"] .safe-row,
+html[data-theme="dark"] .item-row,
+html[data-theme="dark"] .add-banner,
+html[data-theme="dark"] .disconnect-btn,
+html[data-theme="dark"] .filter-pill,
+html[data-theme="dark"] .filter-input,
+html[data-theme="dark"] .upload-card {
+  border-color: #444;
+}
+
+html[data-theme="dark"] .header,
+html[data-theme="dark"] .filter-bar,
+html[data-theme="dark"] .app-footer,
+html[data-theme="dark"] .card-header,
+html[data-theme="dark"] .file-row {
+  border-color: #333;
+}
+
+html[data-theme="dark"] .filter-bar,
+html[data-theme="dark"] .info-box,
+html[data-theme="dark"] .empty-box {
+  background: #181818;
+  border-color: #333;
+}
+
+html[data-theme="dark"] .safe-row:hover,
+html[data-theme="dark"] .item-row:hover,
+html[data-theme="dark"] .add-banner:hover,
+html[data-theme="dark"] .tree-item:hover,
+html[data-theme="dark"] .disconnect-btn:hover,
+html[data-theme="dark"] .theme-toggle:hover {
+  background: #2a2a2a;
+}
+
+html[data-theme="dark"] .tree-item.selected,
+html[data-theme="dark"] .upload-card.dragging {
+  background: #18395d;
+}
+
+html[data-theme="dark"] .toggle {
+  background: #555;
+}
+
+html[data-theme="dark"] .toggle.active {
+  background: #4a90e2;
+}
+
+html[data-theme="dark"] .toggle::after {
+  background: #ddd;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .toggle.active::after {
+  background: #f5f5f5;
+}
+
+html[data-theme="dark"] input[type="password"] {
+  background: #121212;
+  border-color: #444;
+  color: #f0f0f0;
+}
+
+html[data-theme="dark"] .close-button:hover {
+  background: #333;
+  color: #f0f0f0;
+}
+
+html[data-theme="dark"] .github-logo {
+  filter: invert(1);
+}
+
+html[data-theme="dark"] .theme-toggle {
+  color: #c7c7c7;
 }

@@ -123,10 +123,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to read index.html: %v", err)
 	}
-	// Inject CSRF token into index.html template (insert script before </head>)
+	// Inject runtime settings into index.html (insert script before </head>)
 	// Uses a placeholder for the CSP nonce which is replaced per-request
-	csrfScript := fmt.Sprintf(`<script nonce="%%CSP_NONCE%%">window.__PWSAFE_CSRF_TOKEN="%s";</script>`, csrfToken)
-	indexHTMLTemplate := strings.Replace(string(indexHTML), "</head>", csrfScript+"</head>", 1)
+	runtimeScript := fmt.Sprintf(`<script nonce="%%CSP_NONCE%%">window.__PWSAFE_CSRF_TOKEN="%s";window.__PWSAFE_DEFAULT_THEME=%q;(()=>{let theme=window.__PWSAFE_DEFAULT_THEME;try{const saved=localStorage.getItem("pwsafe-theme");if(saved==="light"||saved==="dark")theme=saved}catch(error){console.warn("Unable to read saved theme",error)}document.documentElement.dataset.theme=theme})()</script>`, csrfToken, settings.GetDefaultTheme())
+	indexHTMLTemplate := strings.Replace(string(indexHTML), "</head>", runtimeScript+"</head>", 1)
 
 	// API routes — declarative middleware via Route structs
 	mux := http.NewServeMux()

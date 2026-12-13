@@ -42,12 +42,21 @@ type RateLimiterConfig struct {
 type Settings struct {
 	BaseURL         string                    `json:"baseUrl"`
 	SyncInterval    string                    `json:"syncInterval"`
+	DefaultTheme    string                    `json:"defaultTheme,omitempty"`
 	MaxSafeFileSize int64                     `json:"maxSafeFileSize,omitempty"` // bytes, default 10MB
 	Auth            *AuthConfig               `json:"auth,omitempty"`
 	RateLimiter     *RateLimiterConfig        `json:"rateLimiter,omitempty"`
 	TrustedProxies  []string                  `json:"trustedProxies,omitempty"`
 	HSTS            bool                      `json:"hsts,omitempty"`
 	Providers       map[string]map[string]any `json:"providers"`
+}
+
+// GetDefaultTheme returns the configured default theme, defaulting to light.
+func (s *Settings) GetDefaultTheme() string {
+	if s.DefaultTheme == "dark" {
+		return "dark"
+	}
+	return "light"
 }
 
 // GetMaxSafeFileSize returns the configured max safe file size, defaulting to 10MB

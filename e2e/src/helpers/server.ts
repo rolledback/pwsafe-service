@@ -16,6 +16,7 @@ export interface RateLimitTierOptions {
 
 export interface ServerOptions {
   syncInterval?: string; // e.g., "3s", "15m"
+  defaultTheme?: "light" | "dark";
   authMode?: "disabled" | "enabled";
   password?: string;
   sessionTimeout?: string; // e.g., "2s", "3m"
@@ -80,6 +81,9 @@ export class ServerInstance {
     };
     if (this.options.syncInterval) {
       settings.syncInterval = this.options.syncInterval;
+    }
+    if (this.options.defaultTheme) {
+      settings.defaultTheme = this.options.defaultTheme;
     }
     if (this.options.sessionTimeout) {
       settings.auth = { sessionTimeout: this.options.sessionTimeout };

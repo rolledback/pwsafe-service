@@ -19,6 +19,7 @@ Available settings are documented below.
 |---|---|---|---|---|
 | `baseUrl` | string | `""` | N/A | The full URL (protocol, hostname, optional port) you use to access pwsafe-service. This is used to construct OAuth callback URLs during provider authentication. |
 | `syncInterval` | duration string | `"15m"` | Any positive Go duration | How often synced safes are re-fetched from providers. Uses Go duration format (e.g. `"30s"`, `"5m"`, `"1h"`). |
+| `defaultTheme` | string | `"light"` | `"light"`, `"dark"` | The theme used when a browser has not saved a preference. Users can switch themes from the footer; the selection is saved in that browser. |
 | `maxSafeFileSize` | integer (bytes) | `10485760` (10 MB) | > 0 | Maximum allowed size of a safe file. |
 
 Example:
@@ -27,6 +28,7 @@ Example:
 {
   "baseUrl": "https://pwsafe.example.com",
   "syncInterval": "30m",
+  "defaultTheme": "dark",
   "maxSafeFileSize": 5242880
 }
 ```
